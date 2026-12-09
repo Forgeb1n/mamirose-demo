@@ -41,7 +41,7 @@ export default function GuardOverview() {
           <SectionTitle title="Pengajuan checkout" action={<Link to="/penjaga/penghuni" className="text-[13px] font-semibold text-primary">Lihat semua</Link>} className="mb-3" />
           {outReqs.length === 0 ? <p className="text-[13.5px] text-ink-2 m-0">Tidak ada penghuni yang mengajukan checkout.</p> : outReqs.map(r => { const t = s.tenants.find(x => x.id === r.tenantId)!, urgent = r.plannedDate <= soon
             return <Link key={r.id} to={`/penjaga/penghuni?proses=${r.contractId}`} className="flex items-center gap-3 py-3 border-t border-line first:border-0">
-              <Avatar name={t.name} size={40} tone="peach" /><div className="flex-1 min-w-0"><div className="font-semibold text-[14px]">{t.name}</div><div className="text-[12.5px] text-ink-2 truncate">Kamar {roomNo(t.roomId)} · keluar {tgl(r.plannedDate)} · {r.reason}</div></div>
+              <Avatar name={t.name} size={40} tone="peach" /><div className="flex-1 min-w-0"><div className="font-semibold text-[14px]">{t.name}</div><div className="text-[12.5px] text-ink-2">Kamar {roomNo(t.roomId)} · keluar {tgl(r.plannedDate)}</div><div className="text-[12.5px] text-ink-2 break-words">Alasan: {r.reason}</div></div>
               {urgent ? <Badge tone="peach">Segera</Badge> : <Badge tone="gray">Dijadwalkan</Badge>}<ChevronRight size={18} className="text-ink-3 shrink-0" /></Link> })}
         </Card>
         {waitingCheckIn.length > 0 && <Card className="p-5">

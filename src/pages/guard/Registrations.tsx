@@ -70,7 +70,7 @@ export default function GuardRegistrations() {
               <div className="rounded-xl bg-mist p-2.5"><div className="text-ink-2">Kamar</div><div className="font-semibold">{rm.number}</div></div>
               <div className="rounded-xl bg-mist p-2.5"><div className="text-ink-2">Rencana keluar</div><div className="font-semibold">{tgl(r.plannedDate)}</div></div>
               <div className="rounded-xl bg-mist p-2.5"><div className="text-ink-2">Deposit</div><div className="font-semibold tnum">{rupiah(r.deposit ? r.deposit.returned : ct.deposit)}{r.deposit && <span className="text-ink-2 font-medium"> kembali</span>}</div></div>
-              <div className="rounded-xl bg-mist p-2.5"><div className="text-ink-2">Alasan</div><div className="font-semibold truncate">{r.reason}</div></div>
+              <div className="rounded-xl bg-mist p-2.5 col-span-2"><div className="text-ink-2">Alasan</div><div className="font-semibold break-words">{r.reason}</div></div>
             </div>
             {open && <Button onClick={() => nav(`${base}/penghuni?proses=${r.contractId}`)}><DoorOpen size={16} />Proses checkout</Button>}
           </Card> })}
