@@ -41,6 +41,8 @@ export interface Contract {
   endedAt?: string
   /** Checklist serah terima (onboarding) yang dicentang Penjaga */
   onboarding?: Record<string, boolean>
+  /** Tanggal masuk yang direncanakan, diisi bila tanggal check-in sebenarnya berbeda */
+  plannedStart?: string
 }
 export interface InvoiceLine { desc: string; amount: number }
 export interface Invoice {

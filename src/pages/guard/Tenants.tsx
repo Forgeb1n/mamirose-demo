@@ -24,6 +24,7 @@ export default function GuardTenants() {
   const [note, setNote] = useState('')
   const soon = iso(addDays(new Date(), 14))
   const [onb, setOnb] = useState<string | null>(sp.get('checkin'))
+  const [inDate, setInDate] = useState('')
   const rows = useMemo(() => s.tenants.filter(t => scope(t) && t.status !== 'keluar' && (!q || t.name.toLowerCase().includes(q.toLowerCase()))).map(t => {
     const room = s.rooms.find(r => r.id === t.roomId)!, c = s.contracts.find(x => x.tenantId === t.id && x.status !== 'selesai')!
     const req = s.checkoutRequests.find(x => x.contractId === c.id && x.status === 'diajukan')
@@ -33,7 +34,7 @@ export default function GuardTenants() {
   const cur = rows.find(r => r.c.id === sel)
   const onbRow = rows.find(r => r.c.id === onb)
   const checkInReady = !!onbRow && onbRow.c.status === 'aktif' && onbRow.c.depositStatus === 'ditahan' && ['kunci', 'kondisi', 'aturan'].every(k => onbRow.c.onboarding?.[k])
-  const doCheckIn = () => { s.checkIn(onbRow!.c.id); s.toast({ title: `${onbRow!.t.name} sudah check-in`, body: 'Menu penghuni penuh terbuka di akunnya. Notifikasi terkirim.' }); setOnb(null) }
+  const doCheckIn = () => { s.checkIn(onbRow!.c.id, inDate || onbRow!.c.start); s.toast({ title: `${onbRow!.t.name} sudah check-in`, body: 'Menu penghuni penuh terbuka di akunnya. Notifikasi terkirim.' }); setOnb(null) }
   const type = cur && s.roomTypes.find(x => x.id === cur.room.typeId)
   const deduction = Object.values(damage).reduce((a, v) => a + v, 0)
   const arrears = cur ? cur.unpaid.reduce((a, i) => a + i.total, 0) : 0
@@ -60,7 +61,7 @@ export default function GuardTenants() {
         </div>
         <div className="flex items-center justify-between gap-3">
           {unpaid.length ? <Badge tone="rose">{unpaid.length} tagihan belum bayar</Badge> : <Badge tone="sage">Tagihan lunas</Badge>}
-          {t.status === 'calon' ? <Button size="sm" onClick={() => setOnb(c.id)}><ClipboardCheck size={14} />Check-in</Button> : <Button size="sm" variant={req ? 'primary' : 'outline'} onClick={() => setSel(c.id)} disabled={c.depositStatus !== 'ditahan'}><LogOut size={14} />{req ? 'Proses checkout' : 'Checkout'}</Button>}
+          {t.status === 'calon' ? <Button size="sm" onClick={() => { setInDate(c.start); setOnb(c.id) }}><ClipboardCheck size={14} />Check-in</Button> : <Button size="sm" variant={req ? 'primary' : 'outline'} onClick={() => setSel(c.id)} disabled={c.depositStatus !== 'ditahan'}><LogOut size={14} />{req ? 'Proses checkout' : 'Checkout'}</Button>}
         </div>
       </Card>)}
       {rows.length === 0 && <Card className="p-6 text-center text-[13.5px] text-ink-2">Tidak ada penghuni yang cocok.</Card>}
@@ -74,7 +75,7 @@ export default function GuardTenants() {
           {all && <td>{branchShort(t.branchId)}</td>}
           <td className="tnum">{rupiah(c.deposit)} <Badge tone={c.depositStatus === 'ditahan' ? 'sage' : 'butter'} className="ml-1">{c.depositStatus === 'ditahan' ? 'Ditahan' : 'Belum'}</Badge></td>
           <td>{unpaid.length ? <Badge tone="rose">{unpaid.length} belum bayar</Badge> : <Badge tone="sage">Lunas</Badge>}</td>
-          <td className="text-right">{t.status === 'calon' ? <Button size="sm" onClick={() => setOnb(c.id)}><ClipboardCheck size={14} />Check-in</Button> : <Button size="sm" variant={req ? 'primary' : 'outline'} onClick={() => setSel(c.id)} disabled={c.depositStatus !== 'ditahan'}><LogOut size={14} />{req ? 'Proses checkout' : 'Checkout'}</Button>}</td>
+          <td className="text-right">{t.status === 'calon' ? <Button size="sm" onClick={() => { setInDate(c.start); setOnb(c.id) }}><ClipboardCheck size={14} />Check-in</Button> : <Button size="sm" variant={req ? 'primary' : 'outline'} onClick={() => setSel(c.id)} disabled={c.depositStatus !== 'ditahan'}><LogOut size={14} />{req ? 'Proses checkout' : 'Checkout'}</Button>}</td>
         </tr>)}
       </Table>
     </Card>
@@ -102,6 +103,8 @@ export default function GuardTenants() {
     <Modal open={!!onbRow} onClose={() => setOnb(null)} title="Check-in: serah terima kamar" footer={<><Button variant="ghost" onClick={() => setOnb(null)}>Tutup</Button><Button disabled={!checkInReady} onClick={doCheckIn}>Selesaikan check-in</Button></>}>
       {onbRow && <div className="flex flex-col gap-3">
         <div className="text-[13px] text-ink-2">{onbRow.t.name} · kamar {onbRow.room.number}. Centang setiap langkah. Setelah semua lengkap, check-in membuka menu penghuni penuh di akunnya.</div>
+        <Field label={`Tanggal check-in (rencana masuk ${tgl(onbRow.c.start)})`}><Input id="ci-date" type="date" value={inDate || onbRow.c.start} onChange={e => setInDate(e.target.value)} /></Field>
+        {(inDate || onbRow.c.start) !== onbRow.c.start && <div className="text-[12.5px] rounded-xl bg-butter/50 px-3 py-2">Berbeda dari rencana. Tanggal mulai sewa menjadi {tgl(inDate)}, dan rencana awal tetap tercatat.</div>}
         {ONBOARD.map(([key, label, auto]) => { const done = auto ? (key === 'kontrak' ? onbRow.c.status === 'aktif' : onbRow.c.depositStatus === 'ditahan') : !!onbRow.c.onboarding?.[key]
           return <label key={key} className={cn('flex items-center gap-3 rounded-2xl border p-3 text-[13.5px]', done ? 'border-sage bg-sage/30' : 'border-line')}>
             <input type="checkbox" checked={done} disabled={!!auto} onChange={() => s.toggleOnboarding(onbRow.c.id, key)} className="size-5 accent-[#8B1D3F]" />

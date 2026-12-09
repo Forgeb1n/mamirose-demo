@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Check, DoorOpen, IdCard, UserCheck, X } from 'lucide-react'
+import { Check, ClipboardCheck, DoorOpen, IdCard, UserCheck, X } from 'lucide-react'
 import { PageHeader } from '../../layouts/PanelShell'
 import { Avatar, Badge, Button, Card, Empty, Field, Modal, Tabs, Textarea } from '../../components/ui'
 import { addDays, iso, relTime, rupiah, tgl, tglJam, tglPanjang } from '../../lib/format'
@@ -10,7 +10,7 @@ export default function GuardRegistrations() {
   const nav = useNavigate()
   const { s, branch, scope, all: allBranches, branchShort } = useGuard()
   const base = useLocation().pathname.startsWith('/owner') ? '/owner' : '/penjaga'
-  const [tab, setTab] = useState<'menunggu' | 'hold' | 'riwayat' | 'checkout'>('menunggu')
+  const [tab, setTab] = useState<'menunggu' | 'hold' | 'riwayat' | 'checkin' | 'checkout'>('menunggu')
   const [sel, setSel] = useState<string | null>(null)
   const [reject, setReject] = useState(false)
   const [reason, setReason] = useState('')
@@ -22,6 +22,7 @@ export default function GuardRegistrations() {
     riwayat: all.filter(b => b.status === 'disetujui' || b.status === 'ditolak'),
   }
   const outs = s.checkoutRequests.filter(scope).sort((a, b) => (a.status === 'diajukan' ? 0 : 1) - (b.status === 'diajukan' ? 0 : 1) || a.plannedDate.localeCompare(b.plannedDate))
+  const waits = s.tenants.filter(scope).filter(t => t.status === 'calon').map(t => ({ t, c: s.contracts.find(c => c.tenantId === t.id), r: s.rooms.find(r => r.id === t.roomId) })).filter(x => x.c)
   const outOpen = outs.filter(r => r.status === 'diajukan').length
   const soon = iso(addDays(new Date(), 7))
   const b = s.bookings.find(x => x.id === sel)
@@ -40,12 +41,25 @@ export default function GuardRegistrations() {
   const approved = done && s.bookings.find(x => x.id === done)
 
   return <>
-    <PageHeader title="Pendaftaran" desc={`Verifikasi calon penghuni ${branch.name} dan pantau rencana checkout penghuni`} right={<><OwnerFilter /><Tabs value={tab} onChange={setTab} items={[{ value: 'menunggu', label: `Menunggu (${lists.menunggu.length})` }, { value: 'hold', label: `Belum bayar DP (${lists.hold.length})` }, { value: 'checkout', label: `Rencana checkout (${outOpen})` }, { value: 'riwayat', label: 'Riwayat' }]} /></>} />
+    <PageHeader title="Pendaftaran" desc={`Verifikasi calon penghuni ${branch.name} dan check-in serta rencana checkout penghuni`} right={<><OwnerFilter /><Tabs value={tab} onChange={setTab} items={[{ value: 'menunggu', label: `Menunggu (${lists.menunggu.length})` }, { value: 'hold', label: `Belum bayar DP (${lists.hold.length})` }, { value: 'checkin', label: `Menunggu check-in (${waits.length})` }, { value: 'checkout', label: `Rencana checkout (${outOpen})` }, { value: 'riwayat', label: 'Riwayat' }]} /></>} />
     {approved && <Card className="p-4 mb-5 flex flex-wrap items-center gap-3 bg-sage/60 border-transparent animate-pop">
       <Check className="text-sage-ink" /><div className="flex-1 min-w-[220px] text-[13.5px]"><b>{approved.name}</b> sekarang penghuni. Langkah demo berikutnya: buka akunnya untuk menyetujui kontrak dengan OTP lalu membayar pelunasan. Setelah itu check-in dilakukan dari menu Penghuni.</div>
       <Button variant="dark" size="sm" onClick={() => { s.setRole('penghuni'); s.setUser(approved.userId ?? null); nav('/penghuni') }}>Buka sebagai penghuni</Button>
     </Card>}
-    {tab === 'checkout' ? (outs.length === 0 ? <Card><Empty icon={<DoorOpen />} title="Belum ada rencana checkout" body="Pengajuan dari penghuni muncul di sini, lengkap dengan tanggal rencana keluar dan alasannya." /></Card> :
+    {tab === 'checkin' ? (waits.length === 0 ? <Card><Empty icon={<ClipboardCheck />} title="Tidak ada yang menunggu check-in" body="Penghuni yang sudah disetujui muncul di sini sampai serah terima kamar selesai." /></Card> :
+      <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
+        {waits.map(({ t, c, r }) => { const ready = c!.status === 'aktif'
+          return <Card key={t.id} className="p-5 flex flex-col gap-3">
+            <div className="flex items-center gap-3"><Avatar name={t.name} size={44} tone="butter" />
+              <div className="flex-1 min-w-0"><div className="font-bold truncate">{t.name}</div><div className="text-[12.5px] text-ink-2">{allBranches && branchShort(t.branchId) + ' · '}{t.phone}</div></div>
+              <Badge tone={ready ? 'sage' : 'butter'}>{ready ? 'Siap check-in' : 'Belum lunas'}</Badge></div>
+            <div className="grid grid-cols-2 gap-2 text-[12.5px]">
+              <div className="rounded-xl bg-mist p-2.5"><div className="text-ink-2">Kamar</div><div className="font-semibold">{r?.number}</div></div>
+              <div className="rounded-xl bg-mist p-2.5"><div className="text-ink-2">Tanggal masuk</div><div className="font-semibold">{tgl(c!.start)}</div></div>
+            </div>
+            <Button onClick={() => nav(`${base}/penghuni?checkin=${c!.id}`)}><ClipboardCheck size={16} />Check-in</Button>
+          </Card> })}
+      </div>) : tab === 'checkout' ? (outs.length === 0 ? <Card><Empty icon={<DoorOpen />} title="Belum ada rencana checkout" body="Pengajuan dari penghuni muncul di sini, lengkap dengan tanggal rencana keluar dan alasannya." /></Card> :
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
         {outs.map(r => { const tn = s.tenants.find(x => x.id === r.tenantId)!, rm = s.rooms.find(x => x.id === tn.roomId)!, ct = s.contracts.find(x => x.id === r.contractId)!, open = r.status === 'diajukan', urgent = open && r.plannedDate <= soon
           return <Card key={r.id} className={`p-5 flex flex-col gap-3 ${open ? '' : 'opacity-70'}`}>

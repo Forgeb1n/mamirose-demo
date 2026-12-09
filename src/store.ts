@@ -17,7 +17,7 @@ interface Actions {
   setOwnerBranch: (id: string) => void
   setUser: (id: string | null) => void
   register: (x: { name: string; phone: string; email: string }) => string
-  checkIn: (contractId: string) => void
+  checkIn: (contractId: string, date?: string) => void
   toast: (t: Omit<Toast, 'id'>) => void
   dismiss: (id: string) => void
   resetDemo: () => void
@@ -148,9 +148,13 @@ export const useStore = create<State>()(persist((set, get) => {
       set(s => ({ users: [...s.users, u] }))
       return u.id
     },
-    checkIn: contractId => {
+    checkIn: (contractId, date) => {
       const s = get(), c = s.contracts.find(x => x.id === contractId)!, t = s.tenants.find(x => x.id === c.tenantId)!, room = s.rooms.find(r => r.id === c.roomId)!
-      set(st => ({ tenants: st.tenants.map(x => x.id === t.id ? { ...x, status: 'aktif' as const, checkedInAt: nowIso() } : x) }))
+      const day = date || c.start, moved = day !== c.start
+      set(st => ({
+        tenants: st.tenants.map(x => x.id === t.id ? { ...x, status: 'aktif' as const, checkedInAt: moved ? new Date(day + 'T09:00:00').toISOString() : nowIso() } : x),
+        contracts: st.contracts.map(x => x.id === c.id ? { ...x, start: day, plannedStart: moved ? c.start : x.plannedStart } : x),
+      }))
       notifyUser(t.userId, t.phone, 'Check-in selesai', `Selamat datang di Mami Rose, kamar ${room.number} sekarang milik Anda. Semua menu penghuni sudah aktif.`)
     },
     toast: t => { const id = uid(); set(s => ({ toasts: [...s.toasts, { ...t, id }] })); setTimeout(() => get().dismiss(id), 5200) },
