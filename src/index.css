@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --color-primary: #8B1D3F;
+  --color-primary-600: #6F1532;
+  --color-primary-soft: #F7EAEE;
+  --color-lav: #F0D9E0;
+  --color-sage: #CDE8D9;
+  --color-sage-ink: #2F6B4C;
+  --color-peach: #F8D5C2;
+  --color-peach-ink: #9A4A24;
+  --color-butter: #F8EBB6;
+  --color-butter-ink: #7A6116;
+  --color-sky: #CFE3F5;
+  --color-sky-ink: #2B5A85;
+  --color-rose: #FBDAD5;
+  --color-rose-ink: #C0392B;
+  --color-ink: #3D1130;
+  --color-ink-2: #6E5463;
+  --color-ink-3: #A8929F;
+  --color-line: #ECE3E4;
+  --color-mist: #FAF6F5;
+  --radius-4xl: 2rem;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-mist);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+.tnum { font-variant-numeric: tabular-nums; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+@keyframes pop { from { transform: translateY(8px); opacity: 0 } to { transform: none; opacity: 1 } }
+.animate-pop { animation: pop .25s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .animate-pop { animation: none; } }
+
+@layer base {
+  /* Isi kolom grid boleh menyempit, supaya halaman tidak melebar ke samping di HP. */
+  .grid > * { min-width: 0; }
+}
+
+/* Tabel di layar HP tampil sebagai kartu: tiap baris jadi kartu, tiap sel diberi label kolomnya. */
+@media (max-width: 639px) {
+  .table-cards thead { display: none; }
+  .table-cards table, .table-cards tbody { display: block; }
+  .table-cards tbody > tr { display: block; padding: 12px 16px; border-bottom: 1px solid var(--color-line); }
+  .table-cards tbody > tr:last-child { border-bottom: 0; }
+  .table-cards tbody > tr > td { display: block; padding: 3px 0 !important; border: 0 !important; text-align: right; min-width: 0 !important; white-space: normal !important; overflow: hidden; }
+  .table-cards tbody > tr > td > .flex { display: inline-flex; text-align: left; vertical-align: middle; }
+  .table-cards tbody > tr > td:empty { display: none; }
+  .table-cards tbody > tr > td[data-label]::before { content: attr(data-label); float: left; margin-right: 12px; padding-top: 2px; font-size: 12px; font-weight: 500; color: var(--color-ink-3); }
+  .table-cards tbody > tr > td:first-child { font-size: 14.5px; }
+  .table-cards tbody > tr > td[colspan] { display: block; text-align: left; }
+}
