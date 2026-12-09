@@ -1,15 +1,16 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Check, IdCard, UserCheck, X } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { Check, DoorOpen, IdCard, UserCheck, X } from 'lucide-react'
 import { PageHeader } from '../../layouts/PanelShell'
 import { Avatar, Badge, Button, Card, Empty, Field, Modal, Tabs, Textarea } from '../../components/ui'
-import { relTime, rupiah, tglJam, tglPanjang } from '../../lib/format'
+import { addDays, iso, relTime, rupiah, tgl, tglJam, tglPanjang } from '../../lib/format'
 import { OwnerFilter, useGuard } from '../../lib/scope'
 
 export default function GuardRegistrations() {
   const nav = useNavigate()
   const { s, branch, scope, all: allBranches, branchShort } = useGuard()
-  const [tab, setTab] = useState<'menunggu' | 'hold' | 'riwayat'>('menunggu')
+  const base = useLocation().pathname.startsWith('/owner') ? '/owner' : '/penjaga'
+  const [tab, setTab] = useState<'menunggu' | 'hold' | 'riwayat' | 'checkout'>('menunggu')
   const [sel, setSel] = useState<string | null>(null)
   const [reject, setReject] = useState(false)
   const [reason, setReason] = useState('')
@@ -20,6 +21,9 @@ export default function GuardRegistrations() {
     hold: all.filter(b => b.status === 'menunggu_bayar'),
     riwayat: all.filter(b => b.status === 'disetujui' || b.status === 'ditolak'),
   }
+  const outs = s.checkoutRequests.filter(scope).sort((a, b) => (a.status === 'diajukan' ? 0 : 1) - (b.status === 'diajukan' ? 0 : 1) || a.plannedDate.localeCompare(b.plannedDate))
+  const outOpen = outs.filter(r => r.status === 'diajukan').length
+  const soon = iso(addDays(new Date(), 7))
   const b = s.bookings.find(x => x.id === sel)
   const t = b && s.roomTypes.find(x => x.id === b.typeId), room = b && s.rooms.find(r => r.id === b.roomId)
 
@@ -36,14 +40,29 @@ export default function GuardRegistrations() {
   const approved = done && s.bookings.find(x => x.id === done)
 
   return <>
-    <PageHeader title="Pendaftaran" desc={`Verifikasi calon penghuni ${branch.name} sebelum kontrak diterbitkan`} right={<><OwnerFilter /><Tabs value={tab} onChange={setTab} items={[{ value: 'menunggu', label: `Menunggu (${lists.menunggu.length})` }, { value: 'hold', label: `Belum bayar DP (${lists.hold.length})` }, { value: 'riwayat', label: 'Riwayat' }]} /></>} />
+    <PageHeader title="Pendaftaran" desc={`Verifikasi calon penghuni ${branch.name} dan pantau rencana checkout penghuni`} right={<><OwnerFilter /><Tabs value={tab} onChange={setTab} items={[{ value: 'menunggu', label: `Menunggu (${lists.menunggu.length})` }, { value: 'hold', label: `Belum bayar DP (${lists.hold.length})` }, { value: 'checkout', label: `Rencana checkout (${outOpen})` }, { value: 'riwayat', label: 'Riwayat' }]} /></>} />
     {approved && <Card className="p-4 mb-5 flex flex-wrap items-center gap-3 bg-sage/60 border-transparent animate-pop">
       <Check className="text-sage-ink" /><div className="flex-1 min-w-[220px] text-[13.5px]"><b>{approved.name}</b> sekarang penghuni. Langkah demo berikutnya: buka akunnya untuk menyetujui kontrak dengan OTP lalu membayar pelunasan. Setelah itu check-in dilakukan dari menu Penghuni.</div>
       <Button variant="dark" size="sm" onClick={() => { s.setRole('penghuni'); s.setUser(approved.userId ?? null); nav('/penghuni') }}>Buka sebagai penghuni</Button>
     </Card>}
-    {lists[tab].length === 0 ? <Card><Empty icon={<UserCheck />} title="Tidak ada data" body={tab === 'menunggu' ? 'Pendaftaran baru muncul di sini setelah calon penghuni membayar DP.' : undefined} /></Card> :
+    {tab === 'checkout' ? (outs.length === 0 ? <Card><Empty icon={<DoorOpen />} title="Belum ada rencana checkout" body="Pengajuan dari penghuni muncul di sini, lengkap dengan tanggal rencana keluar dan alasannya." /></Card> :
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
-        {lists[tab].map(x => { const xt = s.roomTypes.find(r => r.id === x.typeId)!, xr = s.rooms.find(r => r.id === x.roomId)!
+        {outs.map(r => { const tn = s.tenants.find(x => x.id === r.tenantId)!, rm = s.rooms.find(x => x.id === tn.roomId)!, ct = s.contracts.find(x => x.id === r.contractId)!, open = r.status === 'diajukan', urgent = open && r.plannedDate <= soon
+          return <Card key={r.id} className={`p-5 flex flex-col gap-3 ${open ? '' : 'opacity-70'}`}>
+            <div className="flex items-center gap-3"><Avatar name={tn.name} size={44} tone={open ? 'peach' : 'gray'} />
+              <div className="flex-1 min-w-0"><div className="font-bold truncate">{tn.name}</div><div className="text-[12.5px] text-ink-2">{allBranches && branchShort(r.branchId) + ' · '}diajukan {relTime(r.createdAt)}</div></div>
+              <Badge tone={r.status === 'selesai' ? 'sage' : r.status === 'dibatalkan' ? 'gray' : urgent ? 'peach' : 'butter'}>{r.status === 'selesai' ? 'Selesai' : r.status === 'dibatalkan' ? 'Dibatalkan' : urgent ? 'Segera keluar' : 'Dijadwalkan'}</Badge></div>
+            <div className="grid grid-cols-2 gap-2 text-[12.5px]">
+              <div className="rounded-xl bg-mist p-2.5"><div className="text-ink-2">Kamar</div><div className="font-semibold">{rm.number}</div></div>
+              <div className="rounded-xl bg-mist p-2.5"><div className="text-ink-2">Rencana keluar</div><div className="font-semibold">{tgl(r.plannedDate)}</div></div>
+              <div className="rounded-xl bg-mist p-2.5"><div className="text-ink-2">Deposit</div><div className="font-semibold tnum">{rupiah(r.deposit ? r.deposit.returned : ct.deposit)}{r.deposit && <span className="text-ink-2 font-medium"> kembali</span>}</div></div>
+              <div className="rounded-xl bg-mist p-2.5"><div className="text-ink-2">Alasan</div><div className="font-semibold truncate">{r.reason}</div></div>
+            </div>
+            {open && <Button onClick={() => nav(`${base}/penghuni?proses=${r.contractId}`)}><DoorOpen size={16} />Proses checkout</Button>}
+          </Card> })}
+      </div>) : lists[tab as 'menunggu' | 'hold' | 'riwayat'].length === 0 ? <Card><Empty icon={<UserCheck />} title="Tidak ada data" body={tab === 'menunggu' ? 'Pendaftaran baru muncul di sini setelah calon penghuni membayar DP.' : undefined} /></Card> :
+      <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
+        {lists[tab as 'menunggu' | 'hold' | 'riwayat'].map(x => { const xt = s.roomTypes.find(r => r.id === x.typeId)!, xr = s.rooms.find(r => r.id === x.roomId)!
           return <Card key={x.id} className="p-5 flex flex-col gap-3">
             <div className="flex items-center gap-3"><Avatar name={x.name} size={44} tone={x.status === 'ditolak' ? 'rose' : x.status === 'disetujui' ? 'sage' : 'butter'} />
               <div className="flex-1 min-w-0"><div className="font-bold truncate">{x.name}</div><div className="text-[12.5px] text-ink-2">{allBranches && branchShort(x.branchId) + ' · '}{x.code} · {relTime(x.createdAt)}</div></div>
