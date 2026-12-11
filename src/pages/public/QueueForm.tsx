@@ -19,7 +19,7 @@ export default function QueueForm() {
   if (!t) return null
   if (!user) return <Navigate to={`/masuk?next=${encodeURIComponent(loc.pathname)}`} replace />
   const b = s.branches.find(x => x.id === t.branchId)!
-  const ahead = s.queue.filter(q => q.typeId === t.id && q.status === 'menunggu').length
+  const watching = s.queue.filter(q => q.typeId === t.id && q.status === 'menunggu').length
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
 
   const submit = (e: React.FormEvent) => {
@@ -31,23 +31,23 @@ export default function QueueForm() {
     setErr(er)
     if (Object.keys(er).length) return
     s.joinQueue({ typeId: t.id, ...f })
-    s.toast({ title: 'Anda masuk antrean', body: 'Kami kabari lewat WhatsApp & notifikasi aplikasi saat kamar kosong.' })
+    s.toast({ title: 'Minat kamar tercatat', body: 'Kami kabari lewat notifikasi aplikasi & email saat kamar kosong.' })
     nav('/penghuni', { replace: true })
   }
 
   return <MobileShell>
-    <TopBar title="Antrean kamar" back />
+    <TopBar title="Daftar minat kamar" back />
     <form onSubmit={submit} className="px-5 flex flex-col gap-5 pb-8">
       <Card className="p-3 flex gap-3 items-center">
         <RoomArt type={t.name} className="w-24 h-auto rounded-2xl" />
         <div className="min-w-0"><div className="font-bold">Kamar {t.name}</div><div className="text-[12.5px] text-ink-2">{b.name} · {b.area}</div><div className="text-[14px] font-bold text-primary tnum mt-1">{rupiah(t.price)}<span className="text-[12px] text-ink-2 font-medium">/bln</span></div></div>
       </Card>
-      <div className="flex gap-2 text-[12.5px] text-ink bg-butter/60 rounded-2xl p-3"><BellRing size={16} className="shrink-0 text-butter-ink mt-0.5" />Kamar tipe ini sedang penuh. Daftar antrean, Anda akan dikabari lewat WhatsApp dan notifikasi aplikasi begitu ada yang kosong. Urutan berdasarkan siapa yang daftar lebih dulu. Saat ini ada <b>{ahead}</b> orang di depan Anda.</div>
+      <div className="flex gap-2 text-[12.5px] text-ink bg-butter/60 rounded-2xl p-3"><BellRing size={16} className="shrink-0 text-butter-ink mt-0.5" />Kamar tipe ini sedang penuh. Daftarkan minat Anda, dan Anda akan dikabari lewat notifikasi aplikasi dan email begitu ada yang kosong. Tidak ada nomor urut: semua peminat dikabari bersamaan, dan siapa yang booking dengan DP lebih dulu yang mendapat kamar. Saat ini ada <b>{watching}</b> peminat lain.</div>
       <Field label="Nama lengkap" error={err.name}><Input id="q-name" value={f.name} onChange={set('name')} autoComplete="name" /></Field>
-      <Field label="Nomor WhatsApp" hint="Pemberitahuan kamar kosong dikirim ke sini" error={err.phone}><Input id="q-phone" value={f.phone} onChange={set('phone')} placeholder="08xx-xxxx-xxxx" inputMode="tel" autoComplete="tel" /></Field>
-      <Field label="Email" error={err.email}><Input id="q-email" value={f.email} onChange={set('email')} type="email" autoComplete="email" /></Field>
-      <Button type="submit" size="lg" block>Masuk antrean</Button>
-      <div className="text-[12px] text-ink-3 text-center">Daftar antrean gratis dan tidak mengikat. Anda bisa membatalkannya kapan saja.</div>
+      <Field label="Nomor HP (WhatsApp)" hint="Untuk kontak dan OTP kontrak" error={err.phone}><Input id="q-phone" value={f.phone} onChange={set('phone')} placeholder="08xx-xxxx-xxxx" inputMode="tel" autoComplete="tel" /></Field>
+      <Field label="Email" hint="Pemberitahuan kamar kosong dikirim ke sini" error={err.email}><Input id="q-email" value={f.email} onChange={set('email')} type="email" autoComplete="email" /></Field>
+      <Button type="submit" size="lg" block>Daftarkan minat</Button>
+      <div className="text-[12px] text-ink-3 text-center">Gratis dan tidak mengikat. Anda bisa membatalkannya kapan saja.</div>
     </form>
   </MobileShell>
 }

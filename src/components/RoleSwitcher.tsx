@@ -20,7 +20,7 @@ export default function RoleSwitcher() {
   const s = useStore()
   if (pathname === '/') return null
   const current = pathname.startsWith('/masuk') ? ROLES[1] : ROLES.find(r => pathname.startsWith(r.path))
-  const stageOf = (id: string) => { const p = progressOf(s, id)!; return p.isResident ? `${s.rooms.find(r => r.id === p.tenant!.roomId)?.number} · penghuni` : p.booking ? p.title : p.queue.length ? 'antre' : 'baru' }
+  const stageOf = (id: string) => { const p = progressOf(s, id)!; return p.isResident ? `${s.rooms.find(r => r.id === p.tenant!.roomId)?.number} · penghuni` : p.booking ? p.title : p.queue.length ? 'peminat' : 'baru' }
   const users = [...s.users].sort((a, b) => a.name.localeCompare(b.name))
   const go = (r: (typeof ROLES)[number]) => { s.setRole(r.role); if (r.role === 'tamu') s.setUser(null); setOpen(false); nav(r.path) }
   const onMobileShell = pathname.startsWith('/cari') || pathname.startsWith('/penghuni') || pathname.startsWith('/masuk')

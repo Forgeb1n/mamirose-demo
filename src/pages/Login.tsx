@@ -53,7 +53,7 @@ export default function Login() {
     <div className="px-5 pt-6 pb-8 flex flex-col gap-5">
       <div className="flex items-center justify-between"><button onClick={() => nav('/cari')} aria-label="Kembali ke katalog" className="size-10 rounded-full bg-white border border-line grid place-items-center"><ArrowLeft size={18} /></button><Logo size={30} /><span className="size-10" /></div>
       <div><h1 className="text-[24px] font-extrabold m-0">{tab === 'masuk' ? 'Masuk ke akun' : 'Buat akun'}</h1>
-        <p className="text-[13.5px] text-ink-2 mt-1 mb-0">{sp.get('next')?.startsWith('/cari/') ? 'Untuk booking kamar, Anda perlu akun dulu. Status DP, persetujuan, dan antrean semua dipantau dari akun ini.' : 'Satu akun untuk booking, memantau status, sampai menjadi penghuni.'}</p></div>
+        <p className="text-[13.5px] text-ink-2 mt-1 mb-0">{sp.get('next')?.startsWith('/cari/') ? 'Untuk booking kamar, Anda perlu akun dulu. Status DP, persetujuan, dan minat kamar semua dipantau dari akun ini.' : 'Satu akun untuk booking, memantau status, sampai menjadi penghuni.'}</p></div>
       <Tabs value={tab} onChange={v => { setTab(v as 'masuk' | 'daftar'); setErr({}); setCode('') }} items={[{ value: 'masuk', label: 'Masuk' }, { value: 'daftar', label: 'Daftar' }]} />
       {!code ? <div className="flex flex-col gap-4">
         {tab === 'daftar' && <Field label="Nama lengkap" error={err.name}><Input id="lg-name" value={f.name} onChange={set('name')} autoComplete="name" /></Field>}
@@ -70,7 +70,7 @@ export default function Login() {
       <Card className="p-4 flex flex-col gap-2.5 bg-mist border-transparent">
         <div className="text-[12.5px] font-bold text-ink-2">Masuk cepat (khusus demo)</div>
         {demo.map(p => <button key={p.user.id} onClick={() => enter(p.user.id, '/penghuni')} className="flex items-center gap-3 rounded-2xl bg-white border border-line p-3 text-left hover:border-primary">
-          <span className="flex-1 min-w-0"><span className="block font-semibold text-[14px] truncate">{p.user.name}</span><span className="block text-[12px] text-ink-2">{p.isResident ? 'Penghuni aktif' : p.booking ? p.title : p.queue.length ? 'Dalam antrean kamar' : 'Akun baru'}</span></span>
+          <span className="flex-1 min-w-0"><span className="block font-semibold text-[14px] truncate">{p.user.name}</span><span className="block text-[12px] text-ink-2">{p.isResident ? 'Penghuni aktif' : p.booking ? p.title : p.queue.length ? 'Menunggu kamar kosong' : 'Akun baru'}</span></span>
           <span className="text-[12px] font-semibold text-primary">Masuk</span></button>)}
       </Card>
     </div>

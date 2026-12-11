@@ -22,7 +22,7 @@ interface Actions {
   dismiss: (id: string) => void
   resetDemo: () => void
 
-  createBooking: (x: { typeId: string; name: string; phone: string; email: string; moveIn: string; queueId?: string }) => string | null
+  createBooking: (x: { typeId: string; name: string; phone: string; email: string; moveIn: string }) => string | null
   payBooking: (id: string, method: PayMethod) => void
   submitRegistration: (id: string, reg: Omit<Registration, 'submittedAt'>) => void
   approveBooking: (id: string) => void
@@ -42,7 +42,6 @@ interface Actions {
 
   joinQueue: (x: { typeId: string; name: string; phone: string; email: string }) => string
   cancelQueue: (id: string) => void
-  skipOffer: (id: string) => void
   setRoomStatus: (roomId: string, status: RoomStatus) => void
 
   updateRoomType: (id: string, patch: Partial<RoomType>) => void
@@ -70,9 +69,9 @@ const seedAnnouncements = (): Announcement[] => [
   { id: 'an4', branchId: 'all', kind: 'Penting', title: 'Jatuh tempo pembayaran setiap tanggal 10', body: 'Mohon bayar sebelum tanggal 10 setiap bulan lewat menu Tagihan. Pembayaran bisa dengan QRIS, Virtual Account, atau e-wallet.', createdAt: ago(48), by: 'Hendra Wijaya (Owner)' },
 ]
 
-/** Data awal antrean & pengajuan checkout supaya alurnya bisa langsung didemokan. */
+/** Data awal peminat & pengajuan checkout supaya alurnya bisa langsung didemokan. */
 const seedFlow = (d: DemoData, users: User[]): Pick<Extra, 'queue' | 'checkoutRequests' | 'outbox'> => {
-  // Agar antrean bisa didemokan: tipe pertama di cabang b1 dibuat penuh (kamar kosongnya masuk perbaikan).
+  // Agar daftar peminat bisa didemokan: tipe pertama di cabang b1 dibuat penuh (kamar kosongnya masuk perbaikan).
   const demoType = d.roomTypes.find(x => x.branchId === 'b1')
   if (demoType) d.rooms.filter(r => r.typeId === demoType.id && r.status === 'kosong').forEach(r => { r.status = 'perbaikan' })
   const kosong = (typeId: string) => d.rooms.filter(r => r.typeId === typeId && r.status === 'kosong').length
@@ -81,8 +80,8 @@ const seedFlow = (d: DemoData, users: User[]): Pick<Extra, 'queue' | 'checkoutRe
   const mk = (name: string, phone: string, email: string) => { const u: User = { id: uid(), name, phone, email, createdAt: ago(100) }; users.push(u); return u }
   const u1 = mk('Nabila Zahra', '0813-2211-4455', 'nabila.zahra@mail.com'), u2 = mk('Farel Ananda', '0857-9090-1212', 'farel.a@mail.com')
   const queue: QueueEntry[] = t ? [
-    { id: uid(), code: 'AN-0001', branchId: t.branchId, typeId: t.id, userId: u1.id, name: u1.name, phone: u1.phone, email: u1.email, createdAt: ago(70), status: 'menunggu' },
-    { id: uid(), code: 'AN-0002', branchId: t.branchId, typeId: t.id, userId: u2.id, name: u2.name, phone: u2.phone, email: u2.email, createdAt: ago(30), status: 'menunggu' },
+    { id: uid(), branchId: t.branchId, typeId: t.id, userId: u1.id, name: u1.name, phone: u1.phone, email: u1.email, createdAt: ago(70), status: 'menunggu' },
+    { id: uid(), branchId: t.branchId, typeId: t.id, userId: u2.id, name: u2.name, phone: u2.phone, email: u2.email, createdAt: ago(30), status: 'menunggu' },
   ] : []
   const demoContractId = d.contracts.find(x => x.tenantId === d.demoTenantId)?.id
   const active = d.contracts.find(c => c.status === 'aktif' && c.id !== demoContractId && d.rooms.find(r => r.id === c.roomId)?.typeId === t?.id && d.tenants.find(x => x.id === c.tenantId)?.status === 'aktif')
@@ -91,7 +90,7 @@ const seedFlow = (d: DemoData, users: User[]): Pick<Extra, 'queue' | 'checkoutRe
   return { queue, checkoutRequests, outbox: [] }
 }
 
-/** Akun untuk setiap penghuni awal, dan untuk calon penghuni dari booking & antrean contoh. */
+/** Akun untuk setiap penghuni awal, dan untuk calon penghuni dari booking & peminat contoh. */
 const seedUsers = (d: DemoData): User[] => {
   const users: User[] = d.tenants.map(t => ({ id: t.id, name: t.name, phone: t.phone, email: t.email, createdAt: t.joinedAt + 'T08:00:00' }))
   for (const b of d.bookings) {
@@ -121,20 +120,23 @@ export const useStore = create<State>()(persist((set, get) => {
     notify('whatsapp', phone, title, body, userId)
     notify('push', phone, title, body, userId)
   }
-  /** Kamar kosong: tawarkan ke antrean paling awal (FIFO) untuk tipe yang sama; kamar di-hold untuknya 24 jam. */
-  const offerNext = (roomId: string) => {
+  /** Kamar kosong: beri tahu SEMUA peminat tipe kamar itu (aplikasi + email). Tidak ada urutan dan kamar tidak ditahan; siapa yang booking lebih dulu mendapat kamar. */
+  const notifyInterested = (roomId: string) => {
     const s = get(), room = s.rooms.find(r => r.id === roomId)
     if (!room || room.status !== 'kosong') return
-    const q = s.queue.filter(x => x.typeId === room.typeId && x.status === 'menunggu').sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0]
-    if (!q) return
+    const watchers = s.queue.filter(x => x.typeId === room.typeId && x.status === 'menunggu')
+    if (!watchers.length) return
     const type = s.roomTypes.find(t => t.id === room.typeId)!, br = s.branches.find(b => b.id === room.branchId)!
-    const until = new Date(Date.now() + 864e5).toISOString()
-    set(st => ({ rooms: st.rooms.map(r => r.id === roomId ? { ...r, status: 'hold' as const } : r), queue: st.queue.map(x => x.id === q.id ? { ...x, status: 'ditawarkan' as const, offeredRoomId: roomId, offeredAt: nowIso(), offerUntil: until } : x) }))
-    const body = `Halo ${q.name.split(' ')[0]}, kamar ${type.name} di ${br.name} sekarang tersedia. Kamar ditahan untuk Anda sampai besok. Booking lewat aplikasi Mami Rose.`
-    notifyUser(q.userId, q.phone, 'Kamar yang Anda tunggu sudah kosong', body)
-    get().toast({ title: `Antrean ${q.code}: ${q.name} diberi tahu`, body: 'Notifikasi WhatsApp & push terkirim (simulasi). Kamar ditahan 24 jam.', tone: 'info' })
+    const at = nowIso()
+    for (const q of watchers) {
+      const body = `Halo ${q.name.split(' ')[0]}, kamar ${type.name} di ${br.name} sekarang tersedia. Kamar tidak ditahan: siapa yang booking dan bayar DP lebih dulu yang mendapatkannya.`
+      notify('push', q.phone, 'Kamar yang Anda minati sudah kosong', body, q.userId)
+      notify('email', q.email, 'Kamar yang Anda minati sudah kosong', body, q.userId)
+    }
+    set(st => ({ queue: st.queue.map(x => watchers.some(w => w.id === x.id) ? { ...x, notifiedAt: at } : x) }))
+    get().toast({ title: `${watchers.length} peminat diberi tahu`, body: `Notifikasi aplikasi & email terkirim (simulasi) untuk kamar ${type.name} di ${br.name}.`, tone: 'info' })
   }
-  const patchRoom = (roomId: string, status: RoomStatus) => { set(s => ({ rooms: s.rooms.map(r => r.id === roomId ? { ...r, status } : r) })); if (status === 'kosong') offerNext(roomId) }
+  const patchRoom = (roomId: string, status: RoomStatus) => { set(s => ({ rooms: s.rooms.map(r => r.id === roomId ? { ...r, status } : r) })); if (status === 'kosong') notifyInterested(roomId) }
 
   return {
     ...fresh(),
@@ -161,18 +163,17 @@ export const useStore = create<State>()(persist((set, get) => {
     dismiss: id => set(s => ({ toasts: s.toasts.filter(t => t.id !== id) })),
     resetDemo: () => { const role = get().session.role; set({ ...fresh() }); set(s => ({ session: { ...s.session, role, userId: null } })) },
 
-    createBooking: ({ typeId, name, phone, email, moveIn, queueId }) => {
+    createBooking: ({ typeId, name, phone, email, moveIn }) => {
       const s = get()
       const type = s.roomTypes.find(t => t.id === typeId)!
-      const offer = queueId ? s.queue.find(q => q.id === queueId && q.status === 'ditawarkan') : undefined
-      const room = offer ? s.rooms.find(r => r.id === offer.offeredRoomId) : s.rooms.filter(r => r.typeId === typeId && r.status === 'kosong').sort((a, b) => a.number.localeCompare(b.number))[0]
+      const room = s.rooms.filter(r => r.typeId === typeId && r.status === 'kosong').sort((a, b) => a.number.localeCompare(b.number))[0]
       if (!room) return null
       const now = new Date()
       const b: Booking = {
-        id: uid(), code: `BK-${String(nextNo('booking')).padStart(4, '0')}`, branchId: type.branchId, typeId, roomId: room.id, userId: s.session.userId ?? undefined, name, phone, email, moveIn, queueId: offer?.id,
+        id: uid(), code: `BK-${String(nextNo('booking')).padStart(4, '0')}`, branchId: type.branchId, typeId, roomId: room.id, userId: s.session.userId ?? undefined, name, phone, email, moveIn,
         dpAmount: Math.round(type.price * type.dpPercent / 100), status: 'menunggu_bayar', createdAt: now.toISOString(), holdUntil: new Date(now.getTime() + 864e5).toISOString(),
       }
-      set(st => ({ bookings: [...st.bookings, b], queue: st.queue.map(q => q.id === offer?.id ? { ...q, status: 'terpakai' as const } : q) }))
+      set(st => ({ bookings: [...st.bookings, b], queue: st.queue.map(q => q.typeId === typeId && q.userId === b.userId && q.status === 'menunggu' ? { ...q, status: 'terpakai' as const } : q) }))
       patchRoom(room.id, 'hold')
       return b.id
     },
@@ -298,20 +299,15 @@ export const useStore = create<State>()(persist((set, get) => {
 
     joinQueue: ({ typeId, name, phone, email }) => {
       const userId = get().session.userId!
-      const s = get(), type = s.roomTypes.find(t => t.id === typeId)!
-      const n = s.queue.length + 1
-      const q: QueueEntry = { id: uid(), code: `AN-${String(n).padStart(4, '0')}`, branchId: type.branchId, typeId, userId, name, phone, email, createdAt: nowIso(), status: 'menunggu' }
+      const s = get(), type = s.roomTypes.find(t => t.id === typeId)!, br = s.branches.find(x => x.id === type.branchId)!
+      const dup = s.queue.find(q => q.userId === userId && q.typeId === typeId && q.status === 'menunggu')
+      if (dup) return dup.id
+      const q: QueueEntry = { id: uid(), branchId: type.branchId, typeId, userId, name, phone, email, createdAt: nowIso(), status: 'menunggu' }
       set(st => ({ queue: [...st.queue, q] }))
-      notifyUser(userId, phone, 'Anda masuk antrean', `Antrean ${q.code} untuk kamar ${type.name}. Kami kabari lewat WhatsApp dan aplikasi saat ada kamar kosong.`)
+      notify('push', phone, 'Minat kamar tercatat', `Kamar ${type.name} di ${br.name} masuk daftar minat Anda. Kami kabari lewat aplikasi dan email saat ada yang kosong.`, userId)
       return q.id
     },
-    cancelQueue: id => set(s => ({ queue: s.queue.map(q => q.id === id && (q.status === 'menunggu' || q.status === 'ditawarkan') ? { ...q, status: 'dibatalkan' as const } : q) })),
-    skipOffer: id => {
-      const q = get().queue.find(x => x.id === id)
-      if (!q || q.status !== 'ditawarkan') return
-      set(s => ({ queue: s.queue.map(x => x.id === id ? { ...x, status: 'dilewati' as const } : x), rooms: s.rooms.map(r => r.id === q.offeredRoomId ? { ...r, status: 'kosong' as const } : r) }))
-      offerNext(q.offeredRoomId!)
-    },
+    cancelQueue: id => set(s => ({ queue: s.queue.map(q => q.id === id && q.status === 'menunggu' ? { ...q, status: 'dibatalkan' as const } : q) })),
     setRoomStatus: (roomId, status) => patchRoom(roomId, status),
 
     updateRoomType: (id, patch) => set(s => ({ roomTypes: s.roomTypes.map(t => t.id === id ? { ...t, ...patch } : t) })),
@@ -333,7 +329,7 @@ export const useStore = create<State>()(persist((set, get) => {
   partialize: s => { const { toasts, ...rest } = s; return rest as unknown as State },
   version: 1,
   // data lama di browser belum punya pengumuman: lengkapi dari data awal
-  merge: (saved, cur) => ({ ...cur, ...(saved as object), announcements: (saved as State).announcements ?? cur.announcements, announcementRead: (saved as State).announcementRead ?? {}, users: (saved as State).users ?? cur.users, queue: (saved as State).queue ?? cur.queue, checkoutRequests: (saved as State).checkoutRequests ?? cur.checkoutRequests, outbox: (saved as State).outbox ?? [] }),
+  merge: (saved, cur) => ({ ...cur, ...(saved as object), announcements: (saved as State).announcements ?? cur.announcements, announcementRead: (saved as State).announcementRead ?? {}, users: (saved as State).users ?? cur.users, queue: ((saved as State).queue ?? cur.queue).map(q => ({ ...q, status: (q.status as string) === 'ditawarkan' || (q.status as string) === 'dilewati' ? 'menunggu' : q.status }) as QueueEntry), checkoutRequests: (saved as State).checkoutRequests ?? cur.checkoutRequests, outbox: (saved as State).outbox ?? [] }),
 }))
 
 // Selector bantu

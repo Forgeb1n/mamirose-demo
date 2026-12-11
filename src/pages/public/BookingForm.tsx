@@ -20,8 +20,7 @@ export default function BookingForm() {
   const [err, setErr] = useState<Record<string, string>>({})
   const dp = Math.round(t.price * t.dpPercent / 100)
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
-  const queued = s.queue.find(q => q.id === sp.get('antrean') && q.status === 'ditawarkan')
-  const fillDemo = () => setF(queued ? { ...f, name: queued.name, phone: queued.phone, email: queued.email } : { ...f, name: 'Aulia Rahma Putri', phone: '0812-5566-7788', email: 'aulia.rahma@mail.com' })
+  const fillDemo = () => setF({ ...f, name: 'Aulia Rahma Putri', phone: '0812-5566-7788', email: 'aulia.rahma@mail.com' })
 
   if (!user) return <Navigate to={`/masuk?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />
   const submit = (e: React.FormEvent) => {
@@ -32,7 +31,7 @@ export default function BookingForm() {
     if (!/^\S+@\S+\.\S+$/.test(f.email)) er.email = 'Format email belum benar, contoh nama@mail.com.'
     setErr(er)
     if (Object.keys(er).length) return
-    const id = s.createBooking({ typeId: t.id, ...f, queueId: queued?.id })
+    const id = s.createBooking({ typeId: t.id, ...f })
     if (!id) { s.toast({ title: 'Kamar tipe ini baru saja penuh', body: 'Silakan pilih tipe atau cabang lain.', tone: 'warn' }); return }
     nav(`/cari/bayar/${id}`, { replace: true })
   }
@@ -55,7 +54,7 @@ export default function BookingForm() {
         <div className="flex justify-between text-[13px]"><span className="text-ink-2">Masa sewa</span><span className="font-semibold">Bulanan, tanpa durasi</span></div>
         <div className="flex justify-between text-[15px] border-t border-line pt-2 mt-1"><span className="font-bold">DP dibayar sekarang</span><span className="font-extrabold text-primary tnum">{rupiah(dp)}</span></div>
       </Card>
-      <div className="flex gap-2 text-[12.5px] text-ink-2 bg-butter/60 rounded-2xl p-3"><Info size={16} className="shrink-0 text-butter-ink" />{queued ? 'Kamar yang ditawarkan dari antrean Anda sudah di-hold.' : `Setelah booking, satu kamar ${t.name} langsung di-hold untuk Anda selama 24 jam sambil menunggu DP.`}</div>
+      <div className="flex gap-2 text-[12.5px] text-ink-2 bg-butter/60 rounded-2xl p-3"><Info size={16} className="shrink-0 text-butter-ink" />{`Setelah booking, satu kamar ${t.name} langsung di-hold untuk Anda selama 24 jam sambil menunggu DP.`}</div>
       <Button type="submit" size="lg" block>Lanjut bayar DP {rupiah(dp)}</Button>
     </form>
   </MobileShell>

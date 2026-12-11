@@ -14,7 +14,7 @@ export default function CandidateStatus() {
   const p = progressOf(s, s.session.userId!)!
   const { booking: b, contract, invoice, current, failed, queue } = p
   const t = b && s.roomTypes.find(x => x.id === b.typeId), br = b && s.branches.find(x => x.id === b.branchId), room = b && s.rooms.find(r => r.id === b.roomId)
-  const notes = s.outbox.filter(o => o.userId === p.user.id && o.channel === 'whatsapp').slice(0, 6)
+  const notes = s.outbox.filter(o => o.userId === p.user.id && o.channel === 'push').slice(0, 6)
   const first = p.user.name.split(' ')[0]
 
   const cta = !b || (b.status === 'ditolak') ? { label: 'Cari kamar', go: () => nav('/cari') }
@@ -66,15 +66,16 @@ export default function CandidateStatus() {
         </ol>
       </Card>}
 
-      {queue.filter(q => q.status === 'menunggu' || q.status === 'ditawarkan').map(q => { const qt = s.roomTypes.find(x => x.id === q.typeId)!, qb = s.branches.find(x => x.id === q.branchId)!
-        const pos = s.queue.filter(x => x.typeId === q.typeId && x.status === 'menunggu' && x.createdAt <= q.createdAt).length
-        return <Card key={q.id} className={cn('p-4 flex flex-col gap-2', q.status === 'ditawarkan' && 'bg-sage/40 border-transparent')}>
-          <div className="flex items-center gap-2 font-bold text-[14.5px]"><BellRing size={16} className="text-butter-ink" />Antrean kamar {qt.name}</div>
-          <div className="text-[12.5px] text-ink-2">{qb.name} · {q.code}{q.status === 'menunggu' && ` · urutan ke-${pos}`}</div>
-          {q.status === 'ditawarkan' ? <>
-            <div className="text-[13px]">Kamar tersedia untuk Anda{q.offerUntil && <>, ditahan sampai <b>{tglJam(q.offerUntil)}</b></>}.</div>
-            <Link to={`/cari/booking/${qt.id}?antrean=${q.id}`}><Button block>Booking sekarang</Button></Link></>
-            : <button onClick={() => s.cancelQueue(q.id)} className="self-start text-[12.5px] font-semibold text-rose-ink">Batalkan antrean</button>}
+      {queue.filter(q => q.status === 'menunggu').map(q => { const qt = s.roomTypes.find(x => x.id === q.typeId)!, qb = s.branches.find(x => x.id === q.branchId)!
+        const avail = s.rooms.filter(r => r.typeId === q.typeId && r.status === 'kosong').length
+        return <Card key={q.id} className={cn('p-4 flex flex-col gap-2', avail > 0 && 'bg-sage/40 border-transparent')}>
+          <div className="flex items-center gap-2 font-bold text-[14.5px]"><BellRing size={16} className="text-butter-ink" />Minat kamar {qt.name}</div>
+          <div className="text-[12.5px] text-ink-2">{qb.name} · {qb.area}</div>
+          {avail > 0 ? <>
+            <div className="text-[13px]">Ada <b>{avail}</b> kamar kosong. Kamar tidak ditahan, siapa yang bayar DP lebih dulu yang dapat.</div>
+            <Link to={`/cari/booking/${qt.id}`}><Button block>Booking sekarang</Button></Link></>
+            : <div className="text-[12.5px] text-ink-2">Anda akan dikabari lewat aplikasi dan email begitu ada kamar kosong.</div>}
+          <button onClick={() => s.cancelQueue(q.id)} className="self-start text-[12.5px] font-semibold text-rose-ink">Hapus dari daftar minat</button>
         </Card> })}
 
       {!b && !p.tenant && queue.length === 0 && <Card className="p-5 flex flex-col items-center gap-3 text-center"><span className="size-12 rounded-full bg-primary-soft text-primary grid place-items-center"><Search size={20} /></span><div className="font-bold">Belum ada booking</div><div className="text-[13px] text-ink-2">Pilih kamar di katalog, bayar DP, dan statusnya akan muncul di sini.</div><Link to="/cari"><Button>Lihat katalog</Button></Link></Card>}
@@ -90,11 +91,11 @@ export default function CandidateStatus() {
 
       <h2 className="text-[16px] font-bold m-0 mt-1">Notifikasi</h2>
       <Card className="divide-y divide-line">
-        {notes.length === 0 && <div className="p-4 text-[13px] text-ink-2">Belum ada notifikasi. Info persetujuan, antrean, dan pembayaran akan muncul di sini dan dikirim lewat WhatsApp serta push.</div>}
+        {notes.length === 0 && <div className="p-4 text-[13px] text-ink-2">Belum ada notifikasi. Info persetujuan, kamar yang Anda minati, dan pembayaran akan muncul di sini dan dikirim lewat email.</div>}
         {notes.map(o => <div key={o.id} className="p-4 flex gap-3 items-start"><span className="size-9 shrink-0 rounded-full bg-sage text-sage-ink grid place-items-center"><MessageCircle size={16} /></span>
           <div className="flex-1 min-w-0 text-[13px]"><div className="font-semibold">{o.title}</div><div className="text-ink-2">{o.body}</div></div><span className="text-[11.5px] text-ink-3 shrink-0">{relTime(o.createdAt)}</span></div>)}
       </Card>
-      <div className="flex items-center gap-2 text-[12px] text-ink-3"><Smartphone size={14} />Notifikasi juga dikirim sebagai push di perangkat Anda.</div>
+      <div className="flex items-center gap-2 text-[12px] text-ink-3"><Smartphone size={14} />Notifikasi juga dikirim ke email Anda.</div>
     </div>
   </MobileShell>
 }

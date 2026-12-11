@@ -18,7 +18,7 @@ export default function OwnerLayout() {
     nav={[
       { to: '/owner', label: 'Dashboard', icon: LayoutDashboard, end: true },
       { section: 'Operasional', to: '/owner/denah', label: 'Denah Kamar', short: 'Denah', icon: LayoutGrid, more: true },
-      { to: '/owner/antrean', label: 'Antrean Kamar', short: 'Antrean', icon: BellRing, badge: waiting, more: true },
+      { to: '/owner/antrean', label: 'Peminat Kamar', short: 'Peminat', icon: BellRing, badge: waiting, more: true },
       { to: '/owner/pendaftaran', label: 'Pendaftaran', icon: UserCheck, badge: pending + outReq + waitCheckIn, more: true },
       { to: '/owner/penghuni', label: 'Penghuni', icon: Users, more: true },
       { to: '/owner/tagihan', label: 'Tagihan', icon: Receipt, more: true },

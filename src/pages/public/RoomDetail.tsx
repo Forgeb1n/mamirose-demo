@@ -31,7 +31,7 @@ export default function RoomDetail() {
 
   return <MobileShell bg="bg-white" footer={<div className="flex items-center gap-3">
     <div className="flex-1 min-w-0"><div className="text-[12px] text-ink-2">Harga per bulan</div><div className="text-[18px] font-extrabold tnum whitespace-nowrap">{rupiah(t.price)}</div></div>
-    <Button size="lg" variant={avail ? 'primary' : 'dark'} onClick={() => nav(avail ? `/cari/booking/${t.id}` : `/cari/antri/${t.id}`)} className="px-5 shrink-0">{avail ? 'Booking dengan DP' : 'Daftar antrean'}</Button>
+    <Button size="lg" variant={avail ? 'primary' : 'dark'} onClick={() => nav(avail ? `/cari/booking/${t.id}` : `/cari/antri/${t.id}`)} className="px-5 shrink-0">{avail ? 'Booking dengan DP' : 'Daftarkan minat'}</Button>
   </div>}>
     <div className="relative">
       <div ref={track} className="flex overflow-x-auto snap-x snap-mandatory no-scrollbar cursor-grab active:cursor-grabbing select-none touch-pan-x" onScroll={e => { if (!drag.current) setSlide(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth)) }}
@@ -54,7 +54,7 @@ export default function RoomDetail() {
         <div><h1 className="text-[22px] font-extrabold m-0">Kamar {t.name}</h1><div className="text-[13px] text-ink-2 flex items-center gap-1 mt-1"><MapPin size={13} />{b.name} · {b.area}, {b.city}</div></div>
         <Badge tone="butter"><Star size={12} className="fill-current" />{b.rating}</Badge>
       </div>
-      <div className="flex gap-2 flex-wrap"><Badge tone={avail ? 'sage' : 'rose'} dot>{avail ? `${avail} kamar tersedia` : `Penuh · ${s.queue.filter(q => q.typeId === t.id && q.status === 'menunggu').length} antre`}</Badge><Badge tone="gray">{t.size}</Badge><Badge tone="lav">DP {t.dpPercent}%</Badge></div>
+      <div className="flex gap-2 flex-wrap"><Badge tone={avail ? 'sage' : 'rose'} dot>{avail ? `${avail} kamar tersedia` : `Penuh · ${s.queue.filter(q => q.typeId === t.id && q.status === 'menunggu').length} peminat`}</Badge><Badge tone="gray">{t.size}</Badge><Badge tone="lav">DP {t.dpPercent}%</Badge></div>
       <div>
         <h2 className="text-[16px] font-bold m-0 mb-3">Fasilitas kamar</h2>
         <div className="grid grid-cols-4 gap-2.5">

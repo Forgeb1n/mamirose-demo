@@ -69,7 +69,7 @@ export default function OwnerDashboard() {
   // Hal yang perlu ditindaklanjuti Penjaga di semua cabang (atau cabang terpilih)
   const outReqs = s.checkoutRequests.filter(r => f(r) && r.status === 'diajukan').sort((a, b) => a.plannedDate.localeCompare(b.plannedDate))
   const waitingCheckIn = s.tenants.filter(t => f(t) && t.status === 'calon')
-  const queueWait = s.queue.filter(q => f(q) && (q.status === 'menunggu' || q.status === 'ditawarkan'))
+  const queueWait = s.queue.filter(q => f(q) && q.status === 'menunggu')
   const soon = iso(addDays(new Date(), 7))
   const bShort = (id: string) => branch === 'all' ? `${s.branches.find(b => b.id === id)?.name.replace('Kost ', '')} · ` : ''
   const roomNo = (id: string) => s.rooms.find(r => r.id === id)?.number ?? ''
@@ -100,12 +100,12 @@ export default function OwnerDashboard() {
             <Badge tone={paid ? 'sage' : 'butter'}>{paid ? 'Siap' : 'Belum lunas'}</Badge></Link> })}
       </Card>
       <Card className="p-5">
-        <SectionTitle title="Antrean kamar" action={<Link to="/owner/antrean" className="text-[13px] font-semibold text-primary">Lihat semua</Link>} className="mb-3" />
-        {queueWait.length === 0 ? <p className="text-[13.5px] text-ink-2 m-0">Tidak ada antrean.</p> : <>
-          <div className="flex items-center gap-2 mb-2 text-[13px] text-ink-2"><BellRing size={15} className="text-butter-ink" /><b className="text-ink">{queueWait.length}</b> orang menunggu{queueWait.some(q => q.status === 'ditawarkan') && <> · <b className="text-ink">{queueWait.filter(q => q.status === 'ditawarkan').length}</b> sudah ditawari kamar</>}</div>
+        <SectionTitle title="Peminat kamar" action={<Link to="/owner/antrean" className="text-[13px] font-semibold text-primary">Lihat semua</Link>} className="mb-3" />
+        {queueWait.length === 0 ? <p className="text-[13.5px] text-ink-2 m-0">Belum ada peminat.</p> : <>
+          <div className="flex items-center gap-2 mb-2 text-[13px] text-ink-2"><BellRing size={15} className="text-butter-ink" /><b className="text-ink">{queueWait.length}</b> peminat menunggu kamar kosong</div>
           {queueWait.slice(0, 4).map(q => <Link key={q.id} to="/owner/antrean" className="flex items-center gap-3 py-2.5 border-t border-line">
-            <Avatar name={q.name} size={36} tone={q.status === 'ditawarkan' ? 'sage' : 'butter'} /><div className="flex-1 min-w-0"><div className="font-semibold text-[13.5px] truncate">{q.name}</div><div className="text-[12px] text-ink-2 truncate">{bShort(q.branchId)}{s.roomTypes.find(t => t.id === q.typeId)?.name} · {q.code}</div></div>
-            <Badge tone={q.status === 'ditawarkan' ? 'sage' : 'butter'}>{q.status === 'ditawarkan' ? 'Ditawari' : 'Menunggu'}</Badge></Link>)}</>}
+            <Avatar name={q.name} size={36} tone="butter" /><div className="flex-1 min-w-0"><div className="font-semibold text-[13.5px] truncate">{q.name}</div><div className="text-[12px] text-ink-2 truncate">{bShort(q.branchId)}{s.roomTypes.find(t => t.id === q.typeId)?.name}</div></div>
+            <Badge tone="butter">Menunggu</Badge></Link>)}</>}
       </Card>
     </div>
 

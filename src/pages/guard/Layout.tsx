@@ -17,7 +17,7 @@ export default function GuardLayout() {
     nav={[
       { to: '/penjaga', label: 'Ringkasan', icon: LayoutGrid, end: true },
       { to: '/penjaga/kamar', label: 'Denah Kamar', short: 'Denah', icon: BedDouble },
-      { to: '/penjaga/antrean', label: 'Antrean Kamar', short: 'Antrean', icon: BellRing, badge: waiting, more: true },
+      { to: '/penjaga/antrean', label: 'Peminat Kamar', short: 'Peminat', icon: BellRing, badge: waiting, more: true },
       { to: '/penjaga/pendaftaran', label: 'Pendaftaran', icon: UserCheck, badge: pending + outReq + waitCheckIn, more: true },
       { to: '/penjaga/penghuni', label: 'Penghuni', icon: Users, more: true },
       { to: '/penjaga/tagihan', label: 'Tagihan', icon: Receipt, more: true },

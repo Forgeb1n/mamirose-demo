@@ -30,7 +30,7 @@ export interface Booking {
   name: string; phone: string; email: string; moveIn: string
   dpAmount: number; status: 'menunggu_bayar' | 'dp_lunas' | 'disetujui' | 'ditolak'
   payMethod?: PayMethod; paidAt?: string; registration?: Registration
-  tenantId?: string; userId?: string; createdAt: string; holdUntil: string; rejectReason?: string; queueId?: string
+  tenantId?: string; userId?: string; createdAt: string; holdUntil: string; rejectReason?: string
 }
 export interface Consent { at: string; phone: string; device: string; ip: string; docHash: string }
 export interface Contract {
@@ -75,18 +75,19 @@ export interface Tax {
 export type AnnouncementKind = 'Info' | 'Penting' | 'Pemeliharaan' | 'Acara'
 export interface Announcement { id: string; branchId: string; title: string; body: string; kind: AnnouncementKind; createdAt: string; by: string }
 
-/** Antrean minat: calon penghuni yang menunggu kamar tipe tertentu kosong (FIFO). */
+/** Daftar peminat: calon penghuni yang berminat pada tipe kamar di kost tertentu. Tanpa nomor urut; saat kamar kosong, semua peminat diberi tahu dan siapa yang booking (DP) lebih dulu mendapat kamar. */
 export interface QueueEntry {
-  id: string; code: string; branchId: string; typeId: string; userId: string; name: string; phone: string; email: string
-  createdAt: string; status: 'menunggu' | 'ditawarkan' | 'terpakai' | 'dilewati' | 'dibatalkan'
-  offeredRoomId?: string; offeredAt?: string; offerUntil?: string
+  id: string; branchId: string; typeId: string; userId: string; name: string; phone: string; email: string
+  createdAt: string; status: 'menunggu' | 'terpakai' | 'dibatalkan'
+  /** Terakhir kali diberi tahu bahwa kamar tipe ini kosong. */
+  notifiedAt?: string
 }
 /** Pengajuan checkout dari penghuni (sewa tanpa durasi: penghuni sendiri yang menentukan kapan keluar). */
 export interface CheckoutRequest {
   id: string; tenantId: string; contractId: string; branchId: string; plannedDate: string; reason: string
   status: 'diajukan' | 'selesai' | 'dibatalkan'; createdAt: string; doneAt?: string; deposit?: { held: number; deduction: number; returned: number; note: string }
 }
-/** Log notifikasi WhatsApp / push PWA (simulasi di prototype). */
+/** Log notifikasi WhatsApp / email / push PWA (simulasi di prototype). */
 /** Akun login. Calon penghuni dan penghuni memakai akun yang sama; yang membedakan hanya status check-in. */
 export interface User { id: string; name: string; phone: string; email: string; createdAt: string }
-export interface Outbox { id: string; userId?: string; channel: 'whatsapp' | 'push'; to: string; title: string; body: string; createdAt: string }
+export interface Outbox { id: string; userId?: string; channel: 'whatsapp' | 'push' | 'email'; to: string; title: string; body: string; createdAt: string }
