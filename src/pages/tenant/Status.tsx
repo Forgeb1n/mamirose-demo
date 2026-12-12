@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { BellRing, Check, Clock, MessageCircle, Search, ShieldCheck, Smartphone, X } from 'lucide-react'
+import { BellRing, Check, Clock, Search, ShieldCheck, Smartphone, X } from 'lucide-react'
 import { MobileShell, TopBar } from '../../layouts/MobileShell'
 import { RoomArt } from '../../components/art'
 import { Badge, Button, Card, cn } from '../../components/ui'
@@ -27,6 +27,15 @@ export default function CandidateStatus() {
     <TopBar title="Status pendaftaran" />
     <div className="px-5 flex flex-col gap-4 pb-6">
       <div className="text-[13px] text-ink-2">Halo, <b className="text-ink">{first}</b>. Pantau tahap Anda sampai check-in di sini.</div>
+
+      <section aria-label="Notifikasi" className="flex flex-col gap-2">
+        <h2 className="text-[16px] font-bold m-0 flex items-center gap-2"><BellRing size={16} className="text-butter-ink" />Notifikasi</h2>
+        <Card className="divide-y divide-line">
+          {notes.length === 0 && <div className="p-4 text-[13px] text-ink-2">Belum ada notifikasi. Info persetujuan, kamar yang Anda minati, dan pembayaran akan muncul di sini dan dikirim lewat email.</div>}
+          {notes.map(o => <div key={o.id} className="p-4 flex gap-3 items-start"><span className="size-9 shrink-0 rounded-full bg-primary-soft grid place-items-center"><img src={`${import.meta.env.BASE_URL}logo-mark.png`} alt="Mami Rose" className="w-5 h-auto" /></span>
+            <div className="flex-1 min-w-0 text-[13px]"><div className="font-semibold">{o.title}</div><div className="text-ink-2">{o.body}</div></div><span className="text-[11.5px] text-ink-3 shrink-0">{relTime(o.createdAt)}</span></div>)}
+        </Card>
+      </section>
 
       <Card className={cn('p-5 flex flex-col gap-3', failed && 'bg-rose/40 border-transparent')}>
         <div className="flex items-center justify-between"><span className="text-[12.5px] font-semibold text-ink-2">Tahap Anda saat ini</span>{!failed && b && <Badge tone="butter" dot>{Math.min(current + 1, 7)} dari 7</Badge>}</div>
@@ -89,12 +98,6 @@ export default function CandidateStatus() {
         <Button variant="dark" onClick={() => { s.setRole('penjaga'); s.setGuardBranch(p.tenant!.branchId); nav('/penjaga/penghuni') }}>Buka sebagai Penjaga Kost</Button>
       </Card>}
 
-      <h2 className="text-[16px] font-bold m-0 mt-1">Notifikasi</h2>
-      <Card className="divide-y divide-line">
-        {notes.length === 0 && <div className="p-4 text-[13px] text-ink-2">Belum ada notifikasi. Info persetujuan, kamar yang Anda minati, dan pembayaran akan muncul di sini dan dikirim lewat email.</div>}
-        {notes.map(o => <div key={o.id} className="p-4 flex gap-3 items-start"><span className="size-9 shrink-0 rounded-full bg-sage text-sage-ink grid place-items-center"><MessageCircle size={16} /></span>
-          <div className="flex-1 min-w-0 text-[13px]"><div className="font-semibold">{o.title}</div><div className="text-ink-2">{o.body}</div></div><span className="text-[11.5px] text-ink-3 shrink-0">{relTime(o.createdAt)}</span></div>)}
-      </Card>
       <div className="flex items-center gap-2 text-[12px] text-ink-3"><Smartphone size={14} />Notifikasi juga dikirim ke email Anda.</div>
     </div>
   </MobileShell>
