@@ -90,4 +90,4 @@ export interface CheckoutRequest {
 /** Log notifikasi WhatsApp / email / push PWA (simulasi di prototype). */
 /** Akun login. Calon penghuni dan penghuni memakai akun yang sama; yang membedakan hanya status check-in. */
 export interface User { id: string; name: string; phone: string; email: string; createdAt: string }
-export interface Outbox { id: string; userId?: string; channel: 'whatsapp' | 'push' | 'email'; to: string; title: string; body: string; createdAt: string }
+export interface Outbox { id: string; userId?: string; channel: 'whatsapp' | 'push' | 'email'; to: string; title: string; body: string; createdAt: string; href?: string; readAt?: string }

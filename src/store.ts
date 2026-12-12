@@ -53,6 +53,7 @@ interface Actions {
   addAnnouncement: (x: { branchId: string; title: string; body: string; kind: AnnouncementKind; by: string }) => void
   deleteAnnouncement: (id: string) => void
   markAnnouncementsRead: (tenantId: string, ids: string[]) => void
+  markNotificationsRead: (userId: string) => void
 }
 
 type Extra = { users: User[]; announcements: Announcement[]; announcementRead: Record<string, string[]>; queue: QueueEntry[]; checkoutRequests: CheckoutRequest[]; outbox: Outbox[] }
@@ -112,13 +113,13 @@ export const useStore = create<State>()(persist((set, get) => {
   const post = (fn: (no: number) => Journal) => { const j = fn(nextJournal()); set(s => ({ journals: [...s.journals, j] })); return j }
   const nextNo = (k: 'invoice' | 'ticket' | 'booking' | 'contract') => { const n = get().seq[k] + 1; set(s => ({ seq: { ...s.seq, [k]: n } })); return n }
   const roomType = (roomId: string) => { const s = get(); const room = s.rooms.find(r => r.id === roomId)!; return s.roomTypes.find(t => t.id === room.typeId)! }
-  const notify = (channel: Outbox['channel'], to: string, title: string, body: string, userId?: string) => {
-    set(s => ({ outbox: [{ id: uid(), userId, channel, to, title, body, createdAt: nowIso() }, ...s.outbox].slice(0, 80) }))
+  const notify = (channel: Outbox['channel'], to: string, title: string, body: string, userId?: string, href?: string) => {
+    set(s => ({ outbox: [{ id: uid(), userId, channel, to, title, body, createdAt: nowIso(), href }, ...s.outbox].slice(0, 80) }))
   }
   /** Kirim ke akun pengguna lewat WhatsApp dan push PWA; muncul juga di halaman Status akunnya. */
-  const notifyUser = (userId: string | undefined, phone: string, title: string, body: string) => {
+  const notifyUser = (userId: string | undefined, phone: string, title: string, body: string, href?: string) => {
     notify('whatsapp', phone, title, body, userId)
-    notify('push', phone, title, body, userId)
+    notify('push', phone, title, body, userId, href)
   }
   /** Kamar kosong: beri tahu SEMUA peminat tipe kamar itu (aplikasi + email). Tidak ada urutan dan kamar tidak ditahan; siapa yang booking lebih dulu mendapat kamar. */
   const notifyInterested = (roomId: string) => {
@@ -130,7 +131,7 @@ export const useStore = create<State>()(persist((set, get) => {
     const at = nowIso()
     for (const q of watchers) {
       const body = `Halo ${q.name.split(' ')[0]}, kamar ${type.name} di ${br.name} sekarang tersedia. Kamar tidak ditahan: siapa yang booking dan bayar DP lebih dulu yang mendapatkannya.`
-      notify('push', q.phone, 'Kamar yang Anda minati sudah tersedia', body, q.userId)
+      notify('push', q.phone, 'Kamar yang Anda minati sudah tersedia', body, q.userId, `/cari/booking/${type.id}`)
       notify('email', q.email, 'Kamar yang Anda minati sudah tersedia', body, q.userId)
     }
     set(st => ({ queue: st.queue.map(x => watchers.some(w => w.id === x.id) ? { ...x, notifiedAt: at } : x) }))
@@ -157,7 +158,7 @@ export const useStore = create<State>()(persist((set, get) => {
         tenants: st.tenants.map(x => x.id === t.id ? { ...x, status: 'aktif' as const, checkedInAt: moved ? new Date(day + 'T09:00:00').toISOString() : nowIso() } : x),
         contracts: st.contracts.map(x => x.id === c.id ? { ...x, start: day, plannedStart: moved ? c.start : x.plannedStart } : x),
       }))
-      notifyUser(t.userId, t.phone, 'Check-in selesai', `Selamat datang di Mami Rose, kamar ${room.number} sekarang milik Anda. Semua menu penghuni sudah aktif.`)
+      notifyUser(t.userId, t.phone, 'Check-in selesai', `Selamat datang di Mami Rose, kamar ${room.number} sekarang milik Anda. Semua menu penghuni sudah aktif.`, '/penghuni')
     },
     toast: t => { const id = uid(); set(s => ({ toasts: [...s.toasts, { ...t, id }] })); setTimeout(() => get().dismiss(id), 5200) },
     dismiss: id => set(s => ({ toasts: s.toasts.filter(t => t.id !== id) })),
@@ -183,7 +184,7 @@ export const useStore = create<State>()(persist((set, get) => {
       set(s => ({ bookings: s.bookings.map(x => x.id === id ? paid : x) }))
       patchRoom(b.roomId, 'dipesan')
       post(no => jDpPaid(no, paid, method, today()))
-      notifyUser(b.userId, b.phone, 'DP diterima', `DP ${b.dpAmount.toLocaleString('id-ID')} rupiah untuk booking ${b.code} sudah kami terima. Lengkapi data diri agar bisa diverifikasi.`)
+      notifyUser(b.userId, b.phone, 'DP diterima', `DP ${b.dpAmount.toLocaleString('id-ID')} rupiah untuk booking ${b.code} sudah kami terima. Lengkapi data diri agar bisa diverifikasi.`, `/cari/daftar/${b.id}`)
     },
     submitRegistration: (id, reg) => set(s => ({ bookings: s.bookings.map(x => x.id === id ? { ...x, registration: { ...reg, submittedAt: nowIso() } } : x) })),
     approveBooking: id => {
@@ -209,14 +210,14 @@ export const useStore = create<State>()(persist((set, get) => {
         bookings: st.bookings.map(x => x.id === id ? { ...x, status: 'disetujui', tenantId: tenant.id } : x),
       }))
       post(no => jInvoiceIssued(no, inv, c, type, s.taxes, b.dpAmount))
-      notifyUser(b.userId, b.phone, 'Pendaftaran disetujui', 'Pendaftaran Anda disetujui Penjaga. Setujui kontrak dengan OTP, lalu bayar pelunasan dan deposit.')
+      notifyUser(b.userId, b.phone, 'Pendaftaran disetujui', 'Pendaftaran Anda disetujui Penjaga. Setujui kontrak dengan OTP, lalu bayar pelunasan dan deposit.', '/penghuni/kontrak')
     },
     rejectBooking: (id, reason) => {
       const b = get().bookings.find(x => x.id === id)!
       set(s => ({ bookings: s.bookings.map(x => x.id === id ? { ...x, status: 'ditolak', rejectReason: reason } : x) }))
       patchRoom(b.roomId, 'kosong')
       if (b.paidAt) post(no => jDpRefund(no, b, today()))
-      notifyUser(b.userId, b.phone, 'Pendaftaran ditolak', `${reason}. ${b.paidAt ? 'DP akan dikembalikan.' : ''}`)
+      notifyUser(b.userId, b.phone, 'Pendaftaran ditolak', `${reason}. ${b.paidAt ? 'DP akan dikembalikan.' : ''}`, '/cari')
     },
 
     signContract: contractId => {
@@ -283,7 +284,7 @@ export const useStore = create<State>()(persist((set, get) => {
       }))
       const returned = c.deposit - deduction
       set(st => ({ checkoutRequests: st.checkoutRequests.map(x => x.contractId === contractId && x.status === 'diajukan' ? { ...x, status: 'selesai' as const, doneAt: nowIso(), deposit: { held: c.deposit, deduction, returned, note } } : x) }))
-      notifyUser(t.userId ?? t.id, t.phone, 'Checkout selesai', `Terima kasih sudah tinggal di Mami Rose. Deposit dikembalikan ${returned.toLocaleString('id-ID')} rupiah.`)
+      notifyUser(t.userId ?? t.id, t.phone, 'Checkout selesai', `Terima kasih sudah tinggal di Mami Rose. Deposit dikembalikan ${returned.toLocaleString('id-ID')} rupiah.`, '/penghuni')
       patchRoom(c.roomId, toRepair ? 'perbaikan' : 'kosong')
       if (c.depositStatus === 'ditahan') post(no => jDepositReturn(no, c, deduction, today(), t.name))
     },
@@ -304,7 +305,7 @@ export const useStore = create<State>()(persist((set, get) => {
       if (dup) return dup.id
       const q: QueueEntry = { id: uid(), branchId: type.branchId, typeId, userId, name, phone, email, createdAt: nowIso(), status: 'menunggu' }
       set(st => ({ queue: [...st.queue, q] }))
-      notify('push', phone, 'Minat kamar tercatat', `Kamar ${type.name} di ${br.name} masuk daftar minat Anda. Kami kabari lewat aplikasi dan email saat ada yang kosong.`, userId)
+      notify('push', phone, 'Minat kamar tercatat', `Kamar ${type.name} di ${br.name} masuk daftar minat Anda. Kami kabari lewat aplikasi dan email saat ada yang kosong.`, userId, '/penghuni')
       return q.id
     },
     cancelQueue: id => set(s => ({ queue: s.queue.map(q => q.id === id && q.status === 'menunggu' ? { ...q, status: 'dibatalkan' as const } : q) })),
@@ -316,6 +317,7 @@ export const useStore = create<State>()(persist((set, get) => {
     addAccount: a => set(s => ({ accounts: [...s.accounts, a].sort((x, y) => x.code.localeCompare(y.code)) })),
     addAnnouncement: x => set(s => ({ announcements: [{ ...x, id: uid(), createdAt: nowIso() }, ...s.announcements] })),
     deleteAnnouncement: id => set(s => ({ announcements: s.announcements.filter(a => a.id !== id) })),
+    markNotificationsRead: userId => set(s => s.outbox.some(o => o.userId === userId && o.channel === 'push' && !o.readAt) ? { outbox: s.outbox.map(o => o.userId === userId && o.channel === 'push' && !o.readAt ? { ...o, readAt: nowIso() } : o) } : s),
     markAnnouncementsRead: (tenantId, ids) => set(s => {
       const cur = s.announcementRead[tenantId] ?? []
       const add = ids.filter(i => !cur.includes(i))

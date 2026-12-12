@@ -1,9 +1,10 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { BellRing, Check, Clock, Search, ShieldCheck, Smartphone, X } from 'lucide-react'
+import { BellRing, Check, Clock, Search, ShieldCheck, X } from 'lucide-react'
 import { MobileShell, TopBar } from '../../layouts/MobileShell'
 import { RoomArt } from '../../components/art'
+import { NotifBell } from '../../components/NotifBell'
 import { Badge, Button, Card, cn } from '../../components/ui'
-import { relTime, rupiah, tglJam, tglPanjang } from '../../lib/format'
+import { rupiah, tglJam, tglPanjang } from '../../lib/format'
 import { useStore } from '../../store'
 import { STEPS, progressOf } from '../../lib/progress'
 
@@ -14,7 +15,8 @@ export default function CandidateStatus() {
   const p = progressOf(s, s.session.userId!)!
   const { booking: b, contract, invoice, current, failed, queue } = p
   const t = b && s.roomTypes.find(x => x.id === b.typeId), br = b && s.branches.find(x => x.id === b.branchId), room = b && s.rooms.find(r => r.id === b.roomId)
-  const notes = s.outbox.filter(o => o.userId === p.user.id && o.channel === 'push').slice(0, 6)
+  const unreadNotes = s.outbox.filter(o => o.userId === p.user.id && o.channel === 'push' && !o.readAt)
+  const unread = unreadNotes.length, latest = unreadNotes[0]
   const first = p.user.name.split(' ')[0]
 
   const cta = !b || (b.status === 'ditolak') ? { label: 'Cari kamar', go: () => nav('/cari') }
@@ -24,18 +26,15 @@ export default function CandidateStatus() {
     : invoice ? { label: `Bayar pelunasan ${rupiah(invoice.total)}`, go: () => nav(`/penghuni/bayar/${invoice.id}`) } : null
 
   return <MobileShell nav="auto">
-    <TopBar title="Status pendaftaran" />
+    <TopBar title="Status pendaftaran" right={<NotifBell />} />
     <div className="px-5 flex flex-col gap-4 pb-6">
       <div className="text-[13px] text-ink-2">Halo, <b className="text-ink">{first}</b>. Pantau tahap Anda sampai check-in di sini.</div>
 
-      <section aria-label="Notifikasi" className="flex flex-col gap-2">
-        <h2 className="text-[16px] font-bold m-0 flex items-center gap-2"><BellRing size={16} className="text-butter-ink" />Notifikasi</h2>
-        <Card className="divide-y divide-line">
-          {notes.length === 0 && <div className="p-4 text-[13px] text-ink-2">Belum ada notifikasi. Info persetujuan, kamar yang Anda minati, dan pembayaran akan muncul di sini dan dikirim lewat email.</div>}
-          {notes.map(o => <div key={o.id} className="p-4 flex gap-3 items-start"><span className="size-9 shrink-0 rounded-full bg-primary-soft grid place-items-center"><img src={`${import.meta.env.BASE_URL}logo-mark.png`} alt="Mami Rose" className="w-5 h-auto" /></span>
-            <div className="flex-1 min-w-0 text-[13px]"><div className="font-semibold">{o.title}</div><div className="text-ink-2">{o.body}</div></div><span className="text-[11.5px] text-ink-3 shrink-0">{relTime(o.createdAt)}</span></div>)}
-        </Card>
-      </section>
+      {latest && <Link to="/penghuni/notifikasi" aria-label="Buka notifikasi" className="block"><Card className="p-4 flex gap-3 items-start border-primary/40 bg-primary-soft/40">
+        <span className="size-9 shrink-0 rounded-full bg-white grid place-items-center"><img src={`${import.meta.env.BASE_URL}logo-mark.png`} alt="Mami Rose" className="w-5 h-auto" /></span>
+        <div className="flex-1 min-w-0 text-[13px]"><div className="font-semibold flex items-center gap-2">{latest.title}<Badge tone="dark">Baru</Badge></div><div className="text-ink-2 line-clamp-2">{latest.body}</div>
+          <div className="text-[12px] font-semibold text-primary mt-1">{unread > 1 ? `Lihat ${unread} notifikasi baru` : 'Lihat semua notifikasi'}</div></div>
+      </Card></Link>}
 
       <Card className={cn('p-5 flex flex-col gap-3', failed && 'bg-rose/40 border-transparent')}>
         <div className="flex items-center justify-between"><span className="text-[12.5px] font-semibold text-ink-2">Tahap Anda saat ini</span>{!failed && b && <Badge tone="butter" dot>{Math.min(current + 1, 7)} dari 7</Badge>}</div>
@@ -98,7 +97,6 @@ export default function CandidateStatus() {
         <Button variant="dark" onClick={() => { s.setRole('penjaga'); s.setGuardBranch(p.tenant!.branchId); nav('/penjaga/penghuni') }}>Buka sebagai Penjaga Kost</Button>
       </Card>}
 
-      <div className="flex items-center gap-2 text-[12px] text-ink-3"><Smartphone size={14} />Notifikasi juga dikirim ke email Anda.</div>
     </div>
   </MobileShell>
 }

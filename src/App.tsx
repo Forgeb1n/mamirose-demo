@@ -11,6 +11,7 @@ import BookingPay from './pages/public/BookingPay'
 import Registration from './pages/public/Registration'
 import Login from './pages/Login'
 import AccountGate from './components/AccountGate'
+import Notifications from './pages/tenant/Notifications'
 import CandidateStatus from './pages/tenant/Status'
 import Account from './pages/tenant/Account'
 import TenantHome from './pages/tenant/Home'
@@ -70,6 +71,7 @@ export default function App() {
 
 
       <Route path="/penghuni" element={<AccountGate need="user"><HomeSwitch /></AccountGate>} />
+      <Route path="/penghuni/notifikasi" element={<AccountGate need="user"><Notifications /></AccountGate>} />
       <Route path="/penghuni/akun" element={<AccountGate need="user"><Account /></AccountGate>} />
       <Route path="/penghuni/bayar/:invoiceId" element={<AccountGate need="approved"><TenantPay /></AccountGate>} />
       <Route path="/penghuni/kontrak" element={<AccountGate need="approved"><TenantContract /></AccountGate>} />

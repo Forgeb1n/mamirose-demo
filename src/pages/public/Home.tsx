@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Bell, ChevronDown, MapPin, Search, SlidersHorizontal, Star, Wifi, Snowflake, Bath } from 'lucide-react'
+import { ChevronDown, MapPin, Search, SlidersHorizontal, Star, Wifi, Snowflake, Bath } from 'lucide-react'
 import { useStore } from '../../store'
 import { MobileShell } from '../../layouts/MobileShell'
 import { BuildingArt, RoomArt } from '../../components/art'
+import { NotifBell } from '../../components/NotifBell'
 import { Badge, cn } from '../../components/ui'
 import { rupiah, rupiahShort } from '../../lib/format'
 import { useDragScroll } from '../../lib/dragScroll'
@@ -29,7 +30,7 @@ export default function PublicHome() {
           <div className="flex items-center gap-1.5 font-bold text-[16px]"><MapPin size={17} className="text-primary" />{branch.name}, {branch.area}<ChevronDown size={16} className={cn('transition', pickBranch && 'rotate-180')} /></div>
         </button>
         <div className="flex gap-2">
-          <span className="size-11 rounded-full bg-white border border-line grid place-items-center"><Bell size={19} /></span>
+          {s.session.userId ? <NotifBell /> : null}
         </div>
       </div>
       {pickBranch && <div className="flex flex-col gap-2 animate-pop">
