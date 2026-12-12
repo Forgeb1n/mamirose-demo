@@ -130,8 +130,8 @@ export const useStore = create<State>()(persist((set, get) => {
     const at = nowIso()
     for (const q of watchers) {
       const body = `Halo ${q.name.split(' ')[0]}, kamar ${type.name} di ${br.name} sekarang tersedia. Kamar tidak ditahan: siapa yang booking dan bayar DP lebih dulu yang mendapatkannya.`
-      notify('push', q.phone, 'Kamar yang Anda minati sudah kosong', body, q.userId)
-      notify('email', q.email, 'Kamar yang Anda minati sudah kosong', body, q.userId)
+      notify('push', q.phone, 'Kamar yang Anda minati sudah tersedia', body, q.userId)
+      notify('email', q.email, 'Kamar yang Anda minati sudah tersedia', body, q.userId)
     }
     set(st => ({ queue: st.queue.map(x => watchers.some(w => w.id === x.id) ? { ...x, notifiedAt: at } : x) }))
     get().toast({ title: `${watchers.length} peminat diberi tahu`, body: `Notifikasi aplikasi & email terkirim (simulasi) untuk kamar ${type.name} di ${br.name}.`, tone: 'info' })
