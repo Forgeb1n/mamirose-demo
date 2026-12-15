@@ -12,10 +12,10 @@ export function Button({ variant = 'primary', size = 'md', className, block, ...
   return <button {...p} className={cn(
     'inline-flex items-center justify-center gap-2 font-semibold rounded-full transition active:scale-[.98] disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap',
     size === 'sm' && 'h-9 px-4 text-[13px]', size === 'md' && 'h-11 px-5 text-sm', size === 'lg' && 'h-14 px-6 text-[15px]',
-    variant === 'primary' && 'bg-primary text-white hover:bg-primary-600 shadow-[0_8px_20px_-8px_rgba(139,29,63,.6)]',
-    variant === 'soft' && 'bg-primary-soft text-primary hover:bg-lav',
-    variant === 'ghost' && 'text-ink-2 hover:bg-mist',
-    variant === 'outline' && 'border border-line bg-white text-ink hover:bg-mist',
+    variant === 'primary' && 'bg-primary text-white hover:bg-primary-600 shadow-[0_8px_20px_-8px_rgba(142,51,80,.7)]',
+    variant === 'soft' && 'bg-[#E2C4D0] text-primary-600 hover:bg-[#D8B5C4]',
+    variant === 'ghost' && 'text-ink hover:bg-[#E9E7EA]',
+    variant === 'outline' && 'border border-[#B9AFB6] bg-white text-ink hover:bg-mist',
     variant === 'dark' && 'bg-ink text-white hover:bg-black',
     variant === 'danger' && 'bg-rose text-rose-ink hover:brightness-95',
     block && 'w-full', className)} />

@@ -93,8 +93,8 @@ export default function OwnerTransactions() {
             <div className="font-semibold text-[14px]">{t.name}</div>
             <div className="text-[12.5px] text-ink-2">Dicatat ke <b>{accName(t.account)}</b> · {d === 'masuk' ? 'masuk ke' : 'dibayar dari'} {accName(t.cashAccount)}</div>
           </div>
-          <button aria-label={`Ubah ${t.name}`} onClick={() => setEdit({ ...t })} className="size-9 grid place-items-center rounded-full text-ink-3 hover:bg-mist"><Pencil size={15} /></button>
-          <Button variant={t.active ? 'ghost' : 'soft'} size="sm" onClick={() => s.upsertTxType({ ...t, active: !t.active })}>{t.active ? 'Nonaktifkan' : 'Aktifkan'}</Button>
+          <button aria-label={`Ubah ${t.name}`} onClick={() => setEdit({ ...t })} className="size-9 grid place-items-center rounded-full text-ink-2 hover:bg-mist"><Pencil size={15} /></button>
+          <Button variant={t.active ? 'outline' : 'soft'} size="sm" onClick={() => s.upsertTxType({ ...t, active: !t.active })}>{t.active ? 'Nonaktifkan' : 'Aktifkan'}</Button>
         </div>)}
       </Card>)}
       <p className="lg:col-span-2 text-[13px] text-ink-2 m-0">Jenis transaksi menentukan akun pembukuan yang dipakai. Cukup diatur sekali oleh owner, lalu setiap input transaksi hanya perlu memilih jenis dan mengisi nominal.</p>

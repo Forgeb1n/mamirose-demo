@@ -68,7 +68,7 @@ export default function TenantContract() {
         </div>}
       </Card>
       {pending ? <Card className="p-4 flex flex-col gap-3">
-        <label className="flex gap-3 items-start text-[13px]"><input id="ct-agree" type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} className="mt-0.5 size-5 accent-[#8B1D3F]" /><span>Saya sudah membaca dan menyetujui seluruh isi perjanjian sewa di atas.</span></label>
+        <label className="flex gap-3 items-start text-[13px]"><input id="ct-agree" type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} className="mt-0.5 size-5 accent-[#8E3350]" /><span>Saya sudah membaca dan menyetujui seluruh isi perjanjian sewa di atas.</span></label>
         <Button block size="lg" disabled={!agree} onClick={sendOtp}><ShieldCheck size={18} />Setujui dengan OTP</Button>
       </Card> : <Button variant="outline" block onClick={() => s.toast({ title: 'PDF kontrak', body: 'Di versi produksi, PDF bertanda persetujuan diunduh dari sini.', tone: 'info' })}><Download size={17} />Unduh PDF kontrak</Button>}
     </div>

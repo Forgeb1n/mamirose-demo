@@ -107,7 +107,7 @@ export default function GuardTenants() {
         {(inDate || onbRow.c.start) !== onbRow.c.start && <div className="text-[12.5px] rounded-xl bg-butter/50 px-3 py-2">Berbeda dari rencana. Tanggal mulai sewa menjadi {tgl(inDate)}, dan rencana awal tetap tercatat.</div>}
         {ONBOARD.map(([key, label, auto]) => { const done = auto ? (key === 'kontrak' ? onbRow.c.status === 'aktif' : onbRow.c.depositStatus === 'ditahan') : !!onbRow.c.onboarding?.[key]
           return <label key={key} className={cn('flex items-center gap-3 rounded-2xl border p-3 text-[13.5px]', done ? 'border-sage bg-sage/30' : 'border-line')}>
-            <input type="checkbox" checked={done} disabled={!!auto} onChange={() => s.toggleOnboarding(onbRow.c.id, key)} className="size-5 accent-[#8B1D3F]" />
+            <input type="checkbox" checked={done} disabled={!!auto} onChange={() => s.toggleOnboarding(onbRow.c.id, key)} className="size-5 accent-[#8E3350]" />
             <span className="flex-1 font-semibold">{label}</span>{auto && <Badge tone="gray">Otomatis</Badge>}</label> })}
       </div>}
     </Modal>

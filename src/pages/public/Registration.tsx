@@ -57,7 +57,7 @@ export default function Registration() {
       {err.ktp && <span className="text-[12px] text-rose-ink -mt-3">{err.ktp}</span>}
       <Card className="p-4">
         <label className="flex gap-3 items-start text-[13px] text-ink-2">
-          <input id="rg-agree" type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} className="mt-0.5 size-5 accent-[#8B1D3F]" />
+          <input id="rg-agree" type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} className="mt-0.5 size-5 accent-[#8E3350]" />
           <span>Saya menyetujui pengolahan data pribadi sesuai kebijakan privasi Mami Rose (UU No. 27/2022).</span>
         </label>
         {err.agree && <div className="text-[12px] text-rose-ink mt-2">{err.agree}</div>}

@@ -11,18 +11,18 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['logo-mark.png'],
+      includeAssets: ['logo-mark.png', 'apple-touch-icon.png'],
       manifest: {
         name: 'Mami Rose',
         short_name: 'Mami Rose',
         description: 'Kost management system multi-cabang',
-        theme_color: '#8B1D3F',
-        background_color: '#FAF6F5',
+        theme_color: '#8E3350',
+        background_color: '#F4F4F5',
         display: 'standalone',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
     }),

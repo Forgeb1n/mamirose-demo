@@ -61,7 +61,7 @@ export default function TenantCheckout() {
           <li>Deposit {contract ? rupiah(contract.deposit) : ''} tidak hangus; dikembalikan setelah pemeriksaan kamar.</li>
         </ul>
         {unpaid.length > 0 && <div className="rounded-2xl bg-rose/50 text-rose-ink text-[12.5px] p-3">Masih ada {unpaid.length} tagihan belum dibayar. Sebaiknya dilunasi sebelum tanggal keluar.</div>}
-        <label className="flex gap-3 items-start text-[13px]"><input id="co-agree" type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} className="mt-0.5 size-5 accent-[#8B1D3F]" /><span>Saya paham ketentuan di atas dan ingin mengajukan checkout.</span></label>
+        <label className="flex gap-3 items-start text-[13px]"><input id="co-agree" type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} className="mt-0.5 size-5 accent-[#8E3350]" /><span>Saya paham ketentuan di atas dan ingin mengajukan checkout.</span></label>
         <Button block size="lg" disabled={!agree || !date} onClick={submit}>Ajukan checkout</Button>
       </Card>}
     </div>

@@ -115,7 +115,7 @@ export default function OwnerDashboard() {
         <SectionTitle title="Tren pendapatan 6 bulan" action={<span className="text-[12.5px] text-ink-2">Rp juta, basis akrual</span>} className="mb-2" />
         <div className="h-60"><ResponsiveContainer><BarChart data={rev.map(r => ({ ...r, label: blnPendek(r.period) }))} margin={{ top: 22, right: 4, left: -16, bottom: 0 }}>
           <CartesianGrid vertical={false} stroke={C.grid} /><XAxis dataKey="label" {...axisProps} /><YAxis {...axisProps} tickFormatter={v => jt(v)} />
-          <Tooltip cursor={{ fill: '#FAF6F5' }} content={<ChartTip fmt={rupiah} />} />
+          <Tooltip cursor={{ fill: '#F4F4F5' }} content={<ChartTip fmt={rupiah} />} />
           <Bar dataKey="value" radius={[4, 4, 0, 0]} maxBarSize={44} isAnimationActive={false}>
             {rev.map(r => <Cell key={r.period} fill={r.period === cur ? C.ink : C.primary} />)}
             <LabelList dataKey="value" position="top" formatter={(v: number) => jt(v)} style={{ fill: '#6E5463', fontSize: 12, fontWeight: 600 }} />
@@ -128,7 +128,7 @@ export default function OwnerDashboard() {
         <SectionTitle title={`Pendapatan sewa per tipe kamar · ${blnPendek(cur)}`} className="mb-2" />
         <div className="h-44"><ResponsiveContainer><BarChart layout="vertical" data={typeRows.map(r => ({ name: r.n, value: r.rev }))} margin={{ top: 0, right: 48, left: 8, bottom: 0 }}>
           <CartesianGrid horizontal={false} stroke={C.grid} /><XAxis type="number" {...axisProps} tickFormatter={v => jt(v)} /><YAxis type="category" dataKey="name" {...axisProps} width={70} />
-          <Tooltip cursor={{ fill: '#FAF6F5' }} content={<ChartTip fmt={rupiah} />} />
+          <Tooltip cursor={{ fill: '#F4F4F5' }} content={<ChartTip fmt={rupiah} />} />
           <Bar dataKey="value" fill={C.primary} radius={[0, 4, 4, 0]} maxBarSize={28} isAnimationActive={false}><LabelList dataKey="value" position="right" formatter={(v: number) => jt(v) + ' jt'} style={{ fill: '#6E5463', fontSize: 12, fontWeight: 600 }} /></Bar>
         </BarChart></ResponsiveContainer></div>
         <Table className="mt-3" head={['Tipe', 'Unit', 'Terisi', 'Harga / bulan']}>
@@ -161,7 +161,7 @@ export default function OwnerDashboard() {
         <SectionTitle title={`Tiket per kategori · ${blnPendek(cur)}`} className="mb-2" />
         <div className="h-60"><ResponsiveContainer><BarChart data={tkCat} margin={{ top: 22, right: 4, left: -24, bottom: 0 }}>
           <CartesianGrid vertical={false} stroke={C.grid} /><XAxis dataKey="cat" {...axisProps} /><YAxis {...axisProps} allowDecimals={false} />
-          <Tooltip cursor={{ fill: '#FAF6F5' }} content={<ChartTip fmt={v => `${v} tiket`} />} />
+          <Tooltip cursor={{ fill: '#F4F4F5' }} content={<ChartTip fmt={v => `${v} tiket`} />} />
           <Bar dataKey="n" fill={C.primary} radius={[4, 4, 0, 0]} maxBarSize={48} isAnimationActive={false}><LabelList dataKey="n" position="top" style={{ fill: '#6E5463', fontSize: 12, fontWeight: 600 }} /></Bar>
         </BarChart></ResponsiveContainer></div>
       </Card>

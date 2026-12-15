@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-export const C = { primary: '#8B1D3F', orange: '#f47230', aqua: '#00b894', yellow: '#f2a600', magenta: '#ee7fac', blue: '#257de0', ink: '#3D1130', grid: '#F6EFF0', axis: '#A8929F' }
+export const C = { primary: '#8E3350', orange: '#f47230', aqua: '#00b894', yellow: '#f2a600', magenta: '#ee7fac', blue: '#257de0', ink: '#3B2A33', grid: '#F0EFF1', axis: '#9E9096' }
 // Urutan kategorikal tetap (tervalidasi CVD): ungu, oranye, aqua, kuning, magenta, biru
 export const SERIES = [C.primary, C.orange, C.aqua, C.yellow, C.magenta, C.blue]
 export const axisProps = { tick: { fill: C.axis, fontSize: 12 }, axisLine: false, tickLine: false } as const

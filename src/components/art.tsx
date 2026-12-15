@@ -1,6 +1,6 @@
 // Ilustrasi vektor ringan (tanpa foto) agar demo berjalan offline.
 const PALETTE = {
-  VIP: { wall: '#F5E6EA', floor: '#D9C7B3', blanket: '#8B1D3F', pillow: '#FFFFFF', accent: '#D9A0B0' },
+  VIP: { wall: '#F5E6EA', floor: '#D9C7B3', blanket: '#8E3350', pillow: '#FFFFFF', accent: '#D9A0B0' },
   Deluxe: { wall: '#E3F1EA', floor: '#D8CDBE', blanket: '#5FA88A', pillow: '#FFFFFF', accent: '#A9D8C1' },
   Standard: { wall: '#FBEDE4', floor: '#DDD0C2', blanket: '#E39A74', pillow: '#FFFFFF', accent: '#F5C6AE' },
 }
@@ -28,8 +28,8 @@ export function RoomArt({ type, view = 'bed', className }: { type: 'VIP' | 'Delu
     <line x1="75" y1="40" x2="75" y2="98" stroke="#fff" strokeWidth="4" />
     <rect x="150" y="104" width="140" height="8" rx="3" fill="#8A6B52" />
     <rect x="160" y="112" width="6" height="38" fill="#8A6B52" /><rect x="274" y="112" width="6" height="38" fill="#8A6B52" />
-    <rect x="186" y="74" width="54" height="30" rx="4" fill="#3D1130" /><rect x="190" y="78" width="46" height="22" rx="2" fill={p.accent} />
-    <rect x="208" y="104" width="10" height="2" fill="#3D1130" />
+    <rect x="186" y="74" width="54" height="30" rx="4" fill="#3B2A33" /><rect x="190" y="78" width="46" height="22" rx="2" fill={p.accent} />
+    <rect x="208" y="104" width="10" height="2" fill="#3B2A33" />
     <path d="M262 104l6-26h10l6 26z" fill="#F8EBB6" /><rect x="270" y="70" width="6" height="8" fill="#E2C76E" />
     <rect x="160" y="40" width="70" height="8" rx="2" fill="#8A6B52" /><rect x="166" y="24" width="10" height="16" fill={p.blanket} /><rect x="178" y="28" width="8" height="12" fill="#F8D5C2" /><rect x="188" y="22" width="12" height="18" fill="#CFE3F5" />
     <path d="M110 150c-6-30 10-44 18-50 2 16-6 34-18 50z" fill="#7CC4A0" /><rect x="102" y="140" width="22" height="12" rx="3" fill="#F8D5C2" />
@@ -57,7 +57,7 @@ export function RoomArt({ type, view = 'bed', className }: { type: 'VIP' | 'Delu
 }
 
 const BUILD = {
-  lav: { sky: '#F7EAEE', main: '#D9A0B0', side: '#9B8EE8', roof: '#8B1D3F' },
+  lav: { sky: '#F6ECEF', main: '#D9A0B0', side: '#9B8EE8', roof: '#8E3350' },
   sage: { sky: '#E6F4EC', main: '#A9D8C1', side: '#86C2A6', roof: '#3F8A69' },
   peach: { sky: '#FDEFE7', main: '#F5C6AE', side: '#EDA98A', roof: '#C9714A' },
 }
@@ -93,10 +93,10 @@ export function QrArt({ seed, size = 180 }: { seed: string; size?: number }) {
     const finder = (x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9)
     if (!finder && (h >>> 16) % 2) cells.push([x, y])
   }
-  const finder = (x: number, y: number) => <g><rect x={x} y={y} width="7" height="7" fill="#3D1130" /><rect x={x + 1} y={y + 1} width="5" height="5" fill="#fff" /><rect x={x + 2} y={y + 2} width="3" height="3" fill="#3D1130" /></g>
+  const finder = (x: number, y: number) => <g><rect x={x} y={y} width="7" height="7" fill="#3B2A33" /><rect x={x + 1} y={y + 1} width="5" height="5" fill="#fff" /><rect x={x + 2} y={y + 2} width="3" height="3" fill="#3B2A33" /></g>
   return <svg viewBox={`-1 -1 ${n + 2} ${n + 2}`} width={size} height={size} role="img" aria-label="Kode QRIS simulasi" shapeRendering="crispEdges">
     <rect x="-1" y="-1" width={n + 2} height={n + 2} fill="#fff" />
-    {cells.map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" fill="#3D1130" />)}
+    {cells.map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" fill="#3B2A33" />)}
     {finder(0, 0)}{finder(n - 7, 0)}{finder(0, n - 7)}
   </svg>
 }

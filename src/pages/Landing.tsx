@@ -9,7 +9,7 @@ export default function Landing() {
   const nav = useNavigate()
   const s = useStore()
   const total = s.rooms.length, occ = s.rooms.filter(r => r.status === 'terisi').length
-  return <div className="min-h-full bg-[radial-gradient(circle_at_10%_0%,#F7EAEE,transparent_40%),radial-gradient(circle_at_100%_100%,#E3F1EA,transparent_45%)]">
+  return <div className="min-h-full bg-[radial-gradient(circle_at_10%_0%,#F6ECEF,transparent_40%),radial-gradient(circle_at_100%_100%,#E3F1EA,transparent_45%)]">
     <div className="max-w-6xl mx-auto px-5 sm:px-8 py-8 sm:py-12 flex flex-col gap-10">
       <header className="flex items-center justify-between gap-3">
         <Logo />
@@ -40,7 +40,7 @@ export default function Landing() {
         <h2 className="text-[20px] font-bold m-0">Coba sebagai</h2>
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {ROLES.map(r => <button key={r.role} onClick={() => { s.setRole(r.role); if (r.role === 'tamu') s.setUser(null); nav(r.path) }}
-            className="group text-left bg-white border border-line rounded-[26px] p-5 flex flex-col gap-4 hover:border-primary hover:shadow-[0_20px_40px_-24px_rgba(139,29,63,.6)] transition">
+            className="group text-left bg-white border border-line rounded-[26px] p-5 flex flex-col gap-4 hover:border-primary hover:shadow-[0_20px_40px_-24px_rgba(142,51,80,.6)] transition">
             <span className={cn('size-12 rounded-2xl grid place-items-center', r.tone)}><r.icon size={22} /></span>
             <span className="flex flex-col gap-1">
               <span className="font-bold text-[16px]">{r.label}</span>
