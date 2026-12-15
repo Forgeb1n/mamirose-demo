@@ -11,7 +11,7 @@ import { BranchFilter } from './Layout'
 const KIND: Record<Journal['source']['kind'], { label: string; tone: 'lav' | 'sage' | 'peach' | 'butter' | 'sky' | 'rose' | 'gray' }> = {
   booking: { label: 'DP booking', tone: 'lav' }, invoice: { label: 'Invoice', tone: 'sky' }, payment: { label: 'Pembayaran', tone: 'sage' }, ticket: { label: 'Tiket', tone: 'peach' },
   deposit: { label: 'Deposit', tone: 'butter' }, manual: { label: 'Manual', tone: 'gray' }, operasional: { label: 'Operasional', tone: 'gray' }, saldo_awal: { label: 'Saldo awal', tone: 'gray' },
-  penyusutan: { label: 'Penyusutan', tone: 'gray' }, penarikan: { label: 'Penarikan', tone: 'gray' },
+  penyusutan: { label: 'Penyusutan', tone: 'gray' }, penarikan: { label: 'Penarikan', tone: 'gray' }, transaksi: { label: 'Transaksi', tone: 'sage' },
 }
 
 export default function OwnerJournals() {

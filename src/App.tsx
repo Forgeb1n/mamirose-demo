@@ -36,6 +36,7 @@ import OwnerLayout from './pages/owner/Layout'
 import OwnerDashboard from './pages/owner/Dashboard'
 import OwnerReports from './pages/owner/Reports'
 import OwnerJournals from './pages/owner/Journals'
+import OwnerTransactions from './pages/owner/Transactions'
 import OwnerCoa from './pages/owner/Coa'
 import OwnerTax from './pages/owner/Tax'
 import OwnerRoomTypes from './pages/owner/RoomTypes'
@@ -102,6 +103,7 @@ export default function App() {
         <Route path="tiket" element={<GuardTickets />} />
         <Route path="pengumuman" element={<GuardAnnouncements />} />
         <Route path="laporan" element={<OwnerReports />} />
+        <Route path="transaksi" element={<OwnerTransactions />} />
         <Route path="jurnal" element={<OwnerJournals />} />
         <Route path="coa" element={<OwnerCoa />} />
         <Route path="pajak" element={<OwnerTax />} />

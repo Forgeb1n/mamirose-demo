@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import { buildSeed, type DemoData } from './data/seed'
-import type { Account, Announcement, AnnouncementKind, Booking, CheckoutRequest, Contract, Invoice, Journal, Outbox, PayMethod, QueueEntry, Registration, User, RoomStatus, RoomType, Tax, Ticket, TicketCategory, TicketStatus, Tenant } from './data/types'
+import type { Account, Announcement, AnnouncementKind, Booking, CheckoutRequest, Contract, Invoice, Journal, Outbox, PayMethod, QueueEntry, Registration, User, RoomStatus, RoomType, Tax, Ticket, TicketCategory, TicketStatus, Tenant, TxType } from './data/types'
+import { seedTxTypes } from './data/txTypes'
 import { addDays, bulanTahun, iso, period, uid } from './lib/format'
 import { SERVICE_FEE, buildInvoiceLines, jDepositReturn, jDpPaid, jDpRefund, jInvoiceIssued, jInvoicePaid, jTicketCost, makeJournal } from './lib/ledger'
 
@@ -49,6 +50,8 @@ interface Actions {
   toggleAccount: (code: string) => void
   addAccount: (a: Account) => void
   addManualJournal: (j: Omit<Journal, 'id' | 'number'>) => void
+  upsertTxType: (x: TxType) => void
+  addTransaction: (x: { typeId: string; date: string; branchId: string; amount: number; cashAccount: string; note: string }) => boolean
 
   addAnnouncement: (x: { branchId: string; title: string; body: string; kind: AnnouncementKind; by: string }) => void
   deleteAnnouncement: (id: string) => void
@@ -56,7 +59,7 @@ interface Actions {
   markNotificationsRead: (userId: string) => void
 }
 
-type Extra = { users: User[]; announcements: Announcement[]; announcementRead: Record<string, string[]>; queue: QueueEntry[]; checkoutRequests: CheckoutRequest[]; outbox: Outbox[] }
+type Extra = { users: User[]; announcements: Announcement[]; announcementRead: Record<string, string[]>; queue: QueueEntry[]; checkoutRequests: CheckoutRequest[]; outbox: Outbox[]; txTypes: TxType[] }
 export type State = DemoData & Extra & { session: Session; toasts: Toast[] } & Actions
 
 const nowIso = () => new Date().toISOString()
@@ -105,7 +108,7 @@ const seedUsers = (d: DemoData): User[] => {
 const fresh = (): DemoData & Extra & { session: Session; toasts: Toast[] } => {
   const d = buildSeed(new Date())
   const users = seedUsers(d)
-  return { ...d, users, announcements: seedAnnouncements(), announcementRead: {}, ...seedFlow(d, users), session: { role: null, userId: null, guardBranchId: 'b1', ownerBranch: 'all' }, toasts: [] }
+  return { ...d, users, announcements: seedAnnouncements(), announcementRead: {}, ...seedFlow(d, users), txTypes: seedTxTypes(), session: { role: null, userId: null, guardBranchId: 'b1', ownerBranch: 'all' }, toasts: [] }
 }
 
 export const useStore = create<State>()(persist((set, get) => {
@@ -324,6 +327,18 @@ export const useStore = create<State>()(persist((set, get) => {
       return add.length ? { announcementRead: { ...s.announcementRead, [tenantId]: [...cur, ...add] } } : s
     }),
     addManualJournal: j => { post(no => makeJournal(no, j.date, j.branchId, j.desc, j.source, j.lines)) },
+    upsertTxType: x => set(s => ({ txTypes: s.txTypes.some(y => y.id === x.id) ? s.txTypes.map(y => y.id === x.id ? x : y) : [...s.txTypes, x] })),
+    // Pemasukan: Dr kas / Kr pendapatan. Pengeluaran: Dr beban / Kr kas.
+    addTransaction: x => {
+      const type = get().txTypes.find(y => y.id === x.typeId)
+      if (!type || !(x.amount > 0)) return false
+      const desc = x.note.trim() ? `${type.name} · ${x.note.trim()}` : type.name
+      const lines = type.direction === 'masuk'
+        ? [{ account: x.cashAccount, debit: x.amount, credit: 0 }, { account: type.account, debit: 0, credit: x.amount }]
+        : [{ account: type.account, debit: x.amount, credit: 0 }, { account: x.cashAccount, debit: 0, credit: x.amount }]
+      post(no => makeJournal(no, x.date, x.branchId, desc, { kind: 'transaksi', ref: type.id }, lines))
+      return true
+    },
   }
 }, {
   name: 'mami-rose-demo-v2',
@@ -331,7 +346,7 @@ export const useStore = create<State>()(persist((set, get) => {
   partialize: s => { const { toasts, ...rest } = s; return rest as unknown as State },
   version: 1,
   // data lama di browser belum punya pengumuman: lengkapi dari data awal
-  merge: (saved, cur) => ({ ...cur, ...(saved as object), announcements: (saved as State).announcements ?? cur.announcements, announcementRead: (saved as State).announcementRead ?? {}, users: (saved as State).users ?? cur.users, queue: ((saved as State).queue ?? cur.queue).map(q => ({ ...q, status: (q.status as string) === 'ditawarkan' || (q.status as string) === 'dilewati' ? 'menunggu' : q.status }) as QueueEntry), checkoutRequests: (saved as State).checkoutRequests ?? cur.checkoutRequests, outbox: (saved as State).outbox ?? [] }),
+  merge: (saved, cur) => ({ ...cur, ...(saved as object), announcements: (saved as State).announcements ?? cur.announcements, announcementRead: (saved as State).announcementRead ?? {}, users: (saved as State).users ?? cur.users, queue: ((saved as State).queue ?? cur.queue).map(q => ({ ...q, status: (q.status as string) === 'ditawarkan' || (q.status as string) === 'dilewati' ? 'menunggu' : q.status }) as QueueEntry), checkoutRequests: (saved as State).checkoutRequests ?? cur.checkoutRequests, outbox: (saved as State).outbox ?? [], txTypes: (saved as State).txTypes ?? cur.txTypes }),
 }))
 
 // Selector bantu

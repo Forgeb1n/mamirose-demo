@@ -63,9 +63,11 @@ export interface Account { code: string; name: string; type: AccountType; header
 export interface JournalLine { account: string; debit: number; credit: number }
 export interface Journal {
   id: string; number: string; date: string; branchId: string; desc: string
-  source: { kind: 'booking' | 'invoice' | 'payment' | 'ticket' | 'deposit' | 'manual' | 'operasional' | 'saldo_awal' | 'penyusutan' | 'penarikan'; ref?: string }
+  source: { kind: 'booking' | 'invoice' | 'payment' | 'ticket' | 'deposit' | 'manual' | 'operasional' | 'saldo_awal' | 'penyusutan' | 'penarikan' | 'transaksi'; ref?: string }
   lines: JournalLine[]
 }
+/** Jenis transaksi sederhana (pemasukan/pengeluaran) yang diatur owner; jurnalnya dibuat otomatis */
+export interface TxType { id: string; name: string; direction: 'masuk' | 'keluar'; account: string; cashAccount: string; active: boolean }
 export interface Tax {
   id: string; code: string; name: string; rate: number
   kind: 'ditambahkan' | 'ditanggung'; appliesTo: ('sewa' | 'layanan')[]
