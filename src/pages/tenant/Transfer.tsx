@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { MobileShell, TopBar } from '../../layouts/MobileShell'
 import { depositDiff, isOpenCheckout, isOpenTransfer } from '../../data/types'
-import { Badge, Button, Card, Field, Input, Select, Textarea } from '../../components/ui'
+import { Badge, Button, Card, Field, Input, Textarea } from '../../components/ui'
 import { iso, rupiah, tglPanjang } from '../../lib/format'
 import { useTenant } from './shared'
+import RoomPicker from './RoomPicker'
 
 const STATUS = { diajukan: ['Menunggu cek kamar', 'butter'], menunggu_owner: ['Menunggu persetujuan Owner', 'butter'], selesai: ['Selesai', 'sage'], ditolak: ['Ditolak', 'rose'], dibatalkan: ['Dibatalkan', 'gray'] } as const
 
@@ -28,8 +29,7 @@ export default function TenantTransfer() {
       {!open && (leaving || contract?.status !== 'aktif' ? <Card className="p-4 text-[13px] text-ink-2">Pindah kamar tidak bisa diajukan selama proses checkout berjalan.</Card>
         : options.length === 0 ? <Card className="p-4 text-[13px] text-ink-2">Belum ada kamar kosong di kost ini.</Card>
         : <Card className="p-5 flex flex-col gap-4">
-          <Field label="Pindah ke kamar"><Select id="tr-room" value={toId} onChange={e => setTo(e.target.value)}><option value="">Pilih kamar kosong</option>
-            {options.map(r => { const x = s.roomTypes.find(t => t.id === r.typeId)!; return <option key={r.id} value={r.id}>{r.number} · {x.name} · {rupiah(x.price)}/bln</option> })}</Select></Field>
+          <RoomPicker rooms={options} types={s.roomTypes} value={toId} onChange={setTo} />
           {toType && <div className="rounded-2xl bg-mist p-3 text-[13px] flex flex-col gap-1">
             <div className="flex justify-between"><span className="text-ink-2">Sewa baru, belum termasuk layanan & pajak</span><b className="tnum">{rupiah(toType.price)}</b></div>
             <div className="flex justify-between"><span className="text-ink-2">{diff > 0 ? 'Tambahan deposit' : diff < 0 ? 'Deposit dikembalikan' : 'Deposit'}</span><b className="tnum">{diff ? rupiah(Math.abs(diff)) : 'Tetap'}</b></div>

@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test'
 
 /** Alur bisnis dijalankan lewat store aplikasi yang sama dengan yang dipakai halaman. */
 test('alur poin 1-8: pajak, cicilan, pindah kamar, teguran, tiket, checkout, daftar hitam, bayar manual', async ({ page }) => {
+  // Font dari Google kadang lambat dan menahan event load
+  await page.route('https://fonts.googleapis.com/**', r => r.fulfill({ contentType: 'text/css', body: '' }))
   await page.goto('/')
   const results: string[][] = await page.evaluate(`(async () => {
   const { useStore: u } = await import('/src/store.ts')

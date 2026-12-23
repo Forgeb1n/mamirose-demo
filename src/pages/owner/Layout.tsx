@@ -1,4 +1,4 @@
-import { LayoutDashboard, FileBarChart, BookOpenText, ListTree, Percent, BedDouble, ShieldCheck, LayoutGrid, UserCheck, Users, Receipt, Wrench, Megaphone, BellRing, ArrowLeftRight, ShieldBan, CircleHelp } from 'lucide-react'
+import { LayoutDashboard, FileBarChart, BookOpenText, ListTree, Percent, BedDouble, ShieldCheck, LayoutGrid, UserCheck, Users, Receipt, Wrench, Megaphone, BellRing, ArrowLeftRight, ShieldBan, CircleHelp, History } from 'lucide-react'
 import { isOpenCheckout, isOpenTransfer } from '../../data/types'
 import { useStore } from '../../store'
 import { PanelShell } from '../../layouts/PanelShell'
@@ -36,5 +36,6 @@ export default function OwnerLayout() {
       { to: '/owner/daftar-hitam', label: 'Daftar Hitam', icon: ShieldBan, more: true },
       { section: 'Pengaturan', to: '/owner/kamar', label: 'Tipe Kamar & Harga', icon: BedDouble, more: true },
       { to: '/owner/penjaga', label: 'Penjaga Kost', icon: ShieldCheck, more: true },
+      { to: '/owner/versi', label: 'Riwayat Versi', icon: History, more: true },
     ]} />
 }

@@ -5,6 +5,9 @@ import { Button, Field, Input, Tabs, Textarea } from '../../components/ui'
 import { bulanTahun, rupiah, tgl } from '../../lib/format'
 import { deferRange, installmentPlan, lastPeriod } from '../../lib/payplan'
 
+// Pilihan selebar kartu dan sama rata, supaya tidak terpotong di layar HP
+const FULL = '!flex w-full [&>button]:flex-1 [&>button]:px-2'
+
 /** Pengajuan mundur jatuh tempo atau cicilan untuk satu invoice bulanan. */
 export default function PayPlan({ inv }: { inv: Invoice }) {
   const s = useStore()
@@ -28,15 +31,15 @@ export default function PayPlan({ inv }: { inv: Invoice }) {
   return <>
     {last?.status === 'ditolak' && <div className="text-[12px] text-rose-ink">Permintaan sebelumnya ditolak.{last.ownerNote && ` Catatan: ${last.ownerNote}`}</div>}
     {!open ? <Button block variant="outline" onClick={() => setOpen(true)}>Minta mundur / cicil</Button> : <div className="rounded-2xl border border-line p-3 flex flex-col gap-3">
-      <Tabs value={kind} onChange={setKind} className="self-center" items={[{ value: 'mundur', label: 'Mundur jatuh tempo' }, { value: 'cicil', label: 'Cicil' }]} />
-      {kind === 'mundur' ? <Field label="Jatuh tempo baru" hint={`Paling lambat ${tgl(range.max)}`}><Input id={`pp-date-${inv.id}`} type="date" value={date} min={range.min} max={range.max} onChange={e => setDate(e.target.value)} /></Field>
+      <Tabs value={kind} onChange={setKind} className={FULL} items={[{ value: 'mundur', label: 'Mundur jatuh tempo' }, { value: 'cicil', label: 'Cicil' }]} />
+      {kind === 'mundur' ? <Field label="Jatuh tempo baru" hint={`${date ? tgl(date) + ' · ' : ''}paling lambat ${tgl(range.max)}`}><Input id={`pp-date-${inv.id}`} type="date" value={date} min={range.min} max={range.max} onChange={e => setDate(e.target.value)} /></Field>
         : <>
-          <Tabs value={count} onChange={setCount} className="self-center" items={[{ value: '2', label: '2 kali' }, { value: '3', label: '3 kali' }]} />
+          <Tabs value={count} onChange={setCount} className={FULL} items={[{ value: '2', label: '2 kali' }, { value: '3', label: '3 kali' }]} />
           {installmentPlan(inv, Number(count) as 2 | 3).map((x, k) => <div key={k} className="flex justify-between text-[12.5px]"><span className="text-ink-2">Cicilan {k + 1} · {tgl(x.dueDate)}</span><span className="tnum font-semibold">{rupiah(x.amount)}</span></div>)}
         </>}
       <div className="flex flex-col gap-1.5"><span className="text-[13px] font-semibold">Berlaku untuk</span>
-        <Tabs value={months} onChange={setMonths} className="self-center" items={[{ value: '1', label: 'Hanya bulan ini' }, { value: '3', label: '+ 2 bulan berikutnya' }]} />
-        {months === '3' && <span className="text-[12px] text-ink-2">Sampai tagihan {bulanTahun(lastPeriod(inv, 3))}, {kind === 'cicil' ? `dicicil ${count}× tiap bulan` : 'diundur dengan jumlah hari yang sama'}.</span>}
+        <Tabs value={months} onChange={setMonths} className={FULL} items={[{ value: '1', label: 'Bulan ini saja' }, { value: '3', label: '3 bulan' }]} />
+        {months === '3' && <span className="text-[12px] text-ink-2">Bulan ini dan 2 bulan berikutnya, sampai tagihan {bulanTahun(lastPeriod(inv, 3))}, {kind === 'cicil' ? `dicicil ${count}× tiap bulan` : 'diundur dengan jumlah hari yang sama'}.</span>}
       </div>
       <Field label="Alasan"><Textarea id={`pp-why-${inv.id}`} value={reason} onChange={e => setReason(e.target.value)} placeholder="Mis. gaji terlambat cair" /></Field>
       <div className="text-[12px] text-ink-2">Tanggal terbit tagihan tidak berubah.</div>

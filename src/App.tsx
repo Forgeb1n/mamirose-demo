@@ -43,6 +43,7 @@ import OwnerTax from './pages/owner/Tax'
 import OwnerRoomTypes from './pages/owner/RoomTypes'
 import OwnerStaff from './pages/owner/Staff'
 import OwnerBlacklist from './pages/owner/Blacklist'
+import OwnerVersions, { OwnerVersionDetail } from './pages/owner/Versions'
 import { PanelGuide, TenantGuide } from './pages/Guide'
 
 /** /penghuni: yang sudah check-in melihat beranda penuh, selainnya melihat status pendaftaran. */
@@ -117,6 +118,8 @@ export default function App() {
         <Route path="daftar-hitam" element={<OwnerBlacklist />} />
         <Route path="kamar" element={<OwnerRoomTypes />} />
         <Route path="penjaga" element={<OwnerStaff />} />
+        <Route path="versi" element={<OwnerVersions />} />
+        <Route path="versi/:version" element={<OwnerVersionDetail />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

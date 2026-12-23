@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { X, CheckCircle2, Info, AlertTriangle } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { useEffect, useLayoutEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { useStore } from '../store'
 import type { RoomStatus, TicketStatus } from '../data/types'
 import { initials } from '../lib/format'
@@ -61,7 +61,7 @@ export function Field({ label, hint, children, error }: { label: string; hint?: 
 const base = 'rounded-2xl border border-line bg-white px-4 text-[14px] text-ink placeholder:text-ink-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary-soft transition'
 const inputCls = (c?: string) => cn(base, !/(^|\s)w-/.test(c ?? '') && 'w-full', !/(^|\s)h-/.test(c ?? '') && 'h-12')
 export const Input = (p: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cn(inputCls(p.className), p.className)} />
-export const Select = ({ children, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cn(inputCls(p.className), 'appearance-none bg-[url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 fill=%27none%27 stroke=%27%236E5463%27 stroke-width=%272%27%3E%3Cpath d=%27m4 6 4 4 4-4%27/%3E%3C/svg%3E")] bg-[right_14px_center] bg-no-repeat pr-10', p.className)}>{children}</select>
+export { Select } from './Select'
 export const Textarea = (p: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...p} className={cn(base, 'w-full h-auto min-h-24 py-3', p.className)} />
 
 export function Modal({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; wide?: boolean }) {

@@ -14,6 +14,8 @@ test.beforeEach(async ({ page }) => {
   errors = []
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
+  // Font dari Google kadang lambat dan menahan event load
+  await page.route('https://fonts.googleapis.com/**', r => r.fulfill({ contentType: 'text/css', body: '' }))
   await page.goto('/')
   await store(page, 'S().resetDemo()')
 })
@@ -22,7 +24,7 @@ test.afterEach(() => expect(errors).toEqual([]))
 const ROUTES: Record<Role, string[]> = {
   penghuni: ['', '/tagihan', '/lapor', '/pindah', '/checkout', '/kontrak', '/profil', '/info', '/panduan', '/notifikasi'],
   penjaga: ['', '/kamar', '/antrean', '/pendaftaran', '/penghuni', '/tagihan', '/tiket', '/pengumuman', '/panduan'],
-  owner: ['', '/denah', '/antrean', '/pendaftaran', '/penghuni', '/tagihan', '/tiket', '/pengumuman', '/panduan', '/laporan', '/transaksi', '/jurnal', '/coa', '/pajak', '/daftar-hitam', '/kamar', '/penjaga'],
+  owner: ['', '/denah', '/antrean', '/pendaftaran', '/penghuni', '/tagihan', '/tiket', '/pengumuman', '/panduan', '/laporan', '/transaksi', '/jurnal', '/coa', '/pajak', '/daftar-hitam', '/kamar', '/penjaga', '/versi'],
 }
 for (const role of Object.keys(ROUTES) as Role[]) test(`semua halaman ${role} terbuka tanpa error`, async ({ page }) => {
   if (role === 'penghuni') await page.setViewportSize({ width: 390, height: 844 })
@@ -93,7 +95,8 @@ test('penjaga menegur, penghuni membaca', async ({ page }) => {
 test('owner menambah daftar hitam dari data penghuni', async ({ page }) => {
   await as(page, 'owner')
   await page.goto('/owner/daftar-hitam')
-  await page.getByLabel('Ambil dari data penghuni').selectOption({ index: 1 })
+  await page.getByRole('combobox', { name: /Ambil dari data penghuni/ }).click()
+  await page.getByRole('option').nth(1).click()
   await page.getByLabel('Alasan (hanya terlihat Owner)').fill('Uji otomatis')
   await page.getByRole('button', { name: 'Tambahkan' }).click()
   await expect(page.getByRole('button', { name: 'Keluarkan' })).toBeVisible()
@@ -105,4 +108,55 @@ test('panduan bisa dibuka dari beranda penghuni', async ({ page }) => {
   await page.goto('/penghuni')
   await page.getByRole('link', { name: 'Panduan' }).click()
   await expect(page.getByRole('button', { name: 'Membayar tagihan' })).toBeVisible()
+})
+
+test('dropdown bisa dipakai dengan keyboard dan Escape tidak menutup modal', async ({ page }) => {
+  await as(page, 'owner')
+  await page.goto('/owner/transaksi')
+  await page.getByRole('button', { name: /Catat|Pemasukan|Tambah/ }).first().click()
+  const box = page.getByRole('dialog').getByRole('combobox').first()
+  const before = await box.innerText()
+  await box.press('ArrowDown')
+  await expect(page.getByRole('listbox')).toBeVisible()
+  await page.screenshot({ path: 'test-results/dropdown.png' })
+  await box.press('Escape')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await box.press('ArrowDown'); await box.press('ArrowDown'); await box.press('Enter')
+  await expect(box).not.toHaveText(before)
+})
+
+test('riwayat versi menampilkan screenshot', async ({ page }) => {
+  await as(page, 'owner')
+  await page.goto('/owner/versi')
+  await page.getByRole('link', { name: /Versi 1\.3/ }).click()
+  await expect(page).toHaveURL(/\/owner\/versi\/1\.3$/)
+  await expect(page.getByRole('heading', { name: 'Pindah kamar' })).toBeVisible()
+  const imgs = page.locator('figure img')
+  await expect(imgs).toHaveCount(15)
+  for (const i of await imgs.all()) {
+    await i.scrollIntoViewIfNeeded()
+    await expect.poll(() => i.evaluate(x => (x as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+  }
+  await page.screenshot({ path: 'test-results/versi-detail.png' })
+})
+
+test('panduan menampilkan screenshot', async ({ page }) => {
+  await as(page, 'owner')
+  await page.goto('/owner/panduan')
+  const imgs = page.locator('figure img')
+  await expect(imgs).toHaveCount(1)
+  await expect.poll(() => imgs.first().evaluate(i => (i as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+})
+
+test('panduan bisa dicari', async ({ page }) => {
+  await as(page, 'owner')
+  await page.goto('/owner/panduan')
+  const box = page.getByRole('searchbox', { name: 'Cari panduan' })
+  await box.fill('PAJAK tarif')
+  await expect(page.getByRole('button', { name: 'Pajak', exact: true })).toBeVisible()
+  await expect(page.locator('div.max-w-2xl button[aria-expanded]')).toHaveCount(1)
+  await page.screenshot({ path: 'test-results/panduan-cari.png' })
+  await box.fill('zzzz')
+  await expect(page.getByText('Tidak ditemukan')).toBeVisible()
 })
