@@ -6,6 +6,7 @@ export const SERVICE_FEE = 50_000
 
 /** Fee Paper.id (contoh tarif publik, bisa diatur nanti) */
 export function paperIdFee(method: PayMethod, amount: number) {
+  if (method === 'Transfer Bank' || method === 'Tunai') return 0
   if (method === 'QRIS') return Math.round(amount * 0.007)
   if (method.startsWith('Virtual Account')) return 4_000
   return Math.round(amount * 0.015)
@@ -72,7 +73,7 @@ export function jInvoiceIssued(no: number, inv: Invoice, c: Contract, rt: RoomTy
 export function jInvoicePaid(no: number, inv: Invoice, method: PayMethod, date: string): Journal {
   const fee = paperIdFee(method, inv.total)
   return makeJournal(no, date, inv.branchId, `Pembayaran ${inv.number} via ${method}`, { kind: 'payment', ref: inv.id }, [
-    D(ACC.kasPaperId, inv.total), K(ACC.piutang, inv.total),
+    D(method === 'Tunai' ? ACC.kasTunai : method === 'Transfer Bank' ? ACC.kasBank : ACC.kasPaperId, inv.total), K(ACC.piutang, inv.total),
     D(ACC.feePg, fee), K(ACC.kasPaperId, fee),
   ])
 }

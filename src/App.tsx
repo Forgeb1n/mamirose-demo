@@ -42,6 +42,8 @@ import OwnerCoa from './pages/owner/Coa'
 import OwnerTax from './pages/owner/Tax'
 import OwnerRoomTypes from './pages/owner/RoomTypes'
 import OwnerStaff from './pages/owner/Staff'
+import OwnerBlacklist from './pages/owner/Blacklist'
+import { PanelGuide, TenantGuide } from './pages/Guide'
 
 /** /penghuni: yang sudah check-in melihat beranda penuh, selainnya melihat status pendaftaran. */
 function HomeSwitch() {
@@ -74,6 +76,7 @@ export default function App() {
 
       <Route path="/penghuni" element={<AccountGate need="user"><HomeSwitch /></AccountGate>} />
       <Route path="/penghuni/notifikasi" element={<AccountGate need="user"><Notifications /></AccountGate>} />
+      <Route path="/penghuni/panduan" element={<AccountGate need="resident"><TenantGuide /></AccountGate>} />
       <Route path="/penghuni/akun" element={<AccountGate need="user"><Account /></AccountGate>} />
       <Route path="/penghuni/bayar/:invoiceId" element={<AccountGate need="approved"><TenantPay /></AccountGate>} />
       <Route path="/penghuni/kontrak" element={<AccountGate need="approved"><TenantContract /></AccountGate>} />
@@ -93,6 +96,7 @@ export default function App() {
         <Route path="tagihan" element={<GuardBills />} />
         <Route path="tiket" element={<GuardTickets />} />
         <Route path="pengumuman" element={<GuardAnnouncements />} />
+        <Route path="panduan" element={<PanelGuide role="penjaga" />} />
       </Route>
 
       <Route path="/owner" element={<OwnerLayout />}>
@@ -104,11 +108,13 @@ export default function App() {
         <Route path="tagihan" element={<GuardBills />} />
         <Route path="tiket" element={<GuardTickets />} />
         <Route path="pengumuman" element={<GuardAnnouncements />} />
+        <Route path="panduan" element={<PanelGuide role="owner" />} />
         <Route path="laporan" element={<OwnerReports />} />
         <Route path="transaksi" element={<OwnerTransactions />} />
         <Route path="jurnal" element={<OwnerJournals />} />
         <Route path="coa" element={<OwnerCoa />} />
         <Route path="pajak" element={<OwnerTax />} />
+        <Route path="daftar-hitam" element={<OwnerBlacklist />} />
         <Route path="kamar" element={<OwnerRoomTypes />} />
         <Route path="penjaga" element={<OwnerStaff />} />
       </Route>

@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { amountDue, isOpenCheckout } from '../../data/types'
-import { ArrowLeftRight, Bell, ChevronRight, FileSignature, DoorOpen, MessageCircle, Megaphone, Phone, Receipt, ShieldCheck, Wrench } from 'lucide-react'
+import { amountDue, feedbackState, isOpenCheckout } from '../../data/types'
+import { CircleHelp, ArrowLeftRight, MessageSquareWarning, Bell, ChevronRight, FileSignature, DoorOpen, MessageCircle, Megaphone, Phone, Receipt, ShieldCheck, Wrench } from 'lucide-react'
 import { MobileShell } from '../../layouts/MobileShell'
 import { RoomArt } from '../../components/art'
 import { Avatar, Badge, Button, Card, TICKET_STATUS } from '../../components/ui'
@@ -22,6 +22,7 @@ export default function TenantHome() {
       <div className="flex items-center gap-3">
         <Avatar name={tenant.name} size={46} />
         <div className="flex-1 min-w-0"><div className="text-[12.5px] text-ink-2">Selamat datang,</div><div className="font-bold text-[17px] truncate">Halo, {first}</div></div>
+        <Link to="/penghuni/panduan" className="size-11 rounded-full bg-white border border-line grid place-items-center" aria-label="Panduan"><CircleHelp size={19} /></Link>
         <Link to="/penghuni/info" className="size-11 rounded-full bg-white border border-line grid place-items-center relative" aria-label={`Pengumuman${unread.length ? `, ${unread.length} baru` : ''}`}><Bell size={19} />{unread.length > 0 && <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-rose-ink text-white text-[11px] font-bold grid place-items-center">{unread.length}</span>}</Link>
       </div>
 
@@ -44,6 +45,12 @@ export default function TenantHome() {
         <span className="flex-1"><span className="block font-bold text-[14px]">Kontrak menunggu persetujuan Anda</span><span className="block text-[12.5px] text-butter-ink">Setujui dengan OTP, lalu lunasi pembayaran awal</span></span>
         <ChevronRight size={18} />
       </Link>}
+
+      {s.warnings.filter(w => w.tenantId === tenant.id && !w.readAt).map(w => <div key={w.id} className="rounded-[24px] bg-rose p-4 flex flex-col gap-2 animate-pop">
+        <div className="flex items-center gap-2 font-bold text-[14px] text-rose-ink"><MessageSquareWarning size={18} />Teguran: {w.subject}</div>
+        <div className="text-[13px] break-words">{w.message}</div>
+        <div className="flex items-center justify-between gap-2"><span className="text-[11.5px] text-ink-2">{relTime(w.createdAt)} · {w.by}</span><Button size="sm" variant="outline" onClick={() => s.readWarning(w.id)}>Saya mengerti</Button></div>
+      </div>)}
 
       {checkoutReq && <Link to="/penghuni/checkout" className="rounded-[24px] bg-peach p-4 flex items-center gap-3">
         <span className="size-11 rounded-2xl bg-white/70 grid place-items-center text-peach-ink"><DoorOpen size={20} /></span>
@@ -75,7 +82,7 @@ export default function TenantHome() {
         {tickets.slice(0, 3).map(t => <Card key={t.id} className="p-4 flex items-center gap-3">
           <span className="size-11 rounded-2xl bg-peach/70 text-peach-ink grid place-items-center"><Wrench size={18} /></span>
           <div className="flex-1 min-w-0"><div className="font-semibold text-[14px] truncate">{t.title}</div><div className="text-[12px] text-ink-2">{t.number} · {relTime(t.createdAt)}</div></div>
-          <Badge tone={TICKET_STATUS[t.status].tone}>{TICKET_STATUS[t.status].label}</Badge>
+          {feedbackState(t) === 'menunggu' ? <Link to="/penghuni/lapor"><Badge tone="butter">Beri penilaian</Badge></Link> : <Badge tone={TICKET_STATUS[t.status].tone}>{TICKET_STATUS[t.status].label}</Badge>}
         </Card>)}
         {tickets.length === 0 && <Card className="p-4 flex gap-3 items-center"><RoomArt type={type.name} className="w-16 rounded-xl" /><div className="text-[13px] text-ink-2">Belum ada laporan. Ada yang rusak di kamar? Laporkan dari menu Lapor.</div></Card>}
       </div>

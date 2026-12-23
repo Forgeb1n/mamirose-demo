@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Camera, Check, Clock } from 'lucide-react'
-import type { TicketStatus } from '../../data/types'
+import { feedbackState, type TicketStatus } from '../../data/types'
 import { PageHeader } from '../../layouts/PanelShell'
 import { Badge, Button, Card, Field, Input, Modal, TICKET_STATUS, Tabs, Textarea, cn } from '../../components/ui'
 import { relTime, rupiah, tglJam } from '../../lib/format'
@@ -42,7 +42,7 @@ export default function GuardTickets() {
     </div> : <Card className="divide-y divide-line">
       {tickets.filter(x => x.status === 'selesai').slice(0, 40).map(x => <button key={x.id} onClick={() => setSel(x.id)} className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-mist/60">
         <Check size={16} className="text-sage-ink" /><span className="flex-1 min-w-0 text-[13.5px] truncate"><b>{x.title}</b> · Kamar {roomNo(x.roomId)} · {x.category}</span>
-        <span className="text-[12.5px] text-ink-2">{tglJam(x.doneAt!)}</span><span className="w-28 text-right tnum font-semibold text-[13.5px]">{x.cost ? rupiah(x.cost) : 'Tanpa biaya'}</span></button>)}
+        {x.feedback ? <Badge tone="butter">★ {x.feedback.rating}</Badge> : feedbackState(x) === 'menunggu' ? <Badge tone="gray">Menunggu penilaian</Badge> : null}<span className="text-[12.5px] text-ink-2">{tglJam(x.doneAt!)}</span><span className="w-28 text-right tnum font-semibold text-[13.5px]">{x.cost ? rupiah(x.cost) : 'Tanpa biaya'}</span></button>)}
     </Card>}
     <Modal open={!!t} onClose={() => setSel(null)} title={t ? `${t.number} · Kamar ${roomNo(t.roomId)}` : ''} wide>
       {t && <div className="grid sm:grid-cols-[1.2fr_1fr] gap-5">
@@ -57,7 +57,8 @@ export default function GuardTickets() {
             {NEXT[t.status].includes('selesai') && <Field label="Biaya perbaikan (Rp)" hint="Masuk otomatis ke jurnal beban perbaikan"><Input id="tk-cost" type="number" step={5000} min={0} value={cost} onChange={e => setCost(Number(e.target.value))} /></Field>}
             <div className="flex flex-wrap gap-2">{NEXT[t.status].map(n => <Button key={n} variant={n === 'selesai' ? 'primary' : n === 'terkendala' ? 'danger' : 'soft'} onClick={() => act(n)}>{n === 'selesai' ? 'Tandai selesai' : n === 'terkendala' ? 'Terkendala' : n === 'diterima' ? 'Terima laporan' : 'Mulai kerjakan'}</Button>)}</div>
           </div>}
-          {t.status === 'selesai' && <Card className="p-3 bg-sage/40 border-transparent text-[13px]">Selesai {tglJam(t.doneAt!)} · biaya {t.cost ? rupiah(t.cost) : 'Rp 0'} · oleh {t.handledBy}</Card>}
+          {t.status === 'selesai' && <Card className="p-3 bg-sage/40 border-transparent text-[13px]">Selesai {tglJam(t.doneAt!)} · biaya {t.cost ? rupiah(t.cost) : 'Rp 0'} · oleh {t.handledBy}
+            {feedbackState(t) && <div className="mt-1">{t.feedback ? <>Penilaian penghuni: <b>{t.feedback.rating}/5</b>{t.feedback.comment && ` · ${t.feedback.comment}`}</> : feedbackState(t) === 'menunggu' ? 'Menunggu penilaian penghuni.' : 'Ditutup otomatis, tidak ada respons.'}</div>}</Card>}
         </div>
         <div><div className="font-bold text-[14px] mb-3">Riwayat</div>
           <ol className="m-0 p-0 list-none flex flex-col">{[...t.updates].reverse().map((u, i, arr) => <li key={i} className="flex gap-3">

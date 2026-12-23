@@ -10,7 +10,8 @@ import { useTenant } from './shared'
 
 export default function TenantBills() {
   const nav = useNavigate()
-  const { invoices } = useTenant()
+  const { s, invoices } = useTenant()
+  const waiting = (id: string) => s.manualPayments.some(m => m.invoiceId === id && m.status === 'menunggu')
   const [tab, setTab] = useState<'belum' | 'riwayat'>(invoices.some(i => i.status === 'belum_bayar') ? 'belum' : 'riwayat')
   const [open, setOpen] = useState<string | null>(null)
   const list = invoices.filter(i => tab === 'belum' ? i.status === 'belum_bayar' : i.status === 'lunas')
@@ -34,7 +35,7 @@ export default function TenantBills() {
             <div className="flex justify-between text-[14px] font-bold border-t border-dashed border-line pt-2"><span>Total</span><span className="tnum">{rupiah(i.total)}</span></div>
             {i.installments && i.installments.map((x, k) => <div key={k} className="flex justify-between gap-3 text-[12.5px] rounded-xl bg-mist px-3 py-2"><span>Cicilan {k + 1} · {x.paidAt ? `dibayar ${tgl(x.paidAt)}` : `jatuh tempo ${tgl(x.dueDate)}`}</span><span className="tnum font-semibold">{rupiah(x.amount)}{x.paidAt && ' ✓'}</span></div>)}
             {i.status === 'lunas' ? <div className="text-[12px] text-ink-2">Dibayar {tglJam(i.paidAt!)} via {i.method}</div> : <>
-              <Button block onClick={() => nav(`/penghuni/bayar/${i.id}`)}>Bayar {rupiah(amountDue(i))}</Button>
+              {waiting(i.id) ? <div className="rounded-2xl bg-butter/50 text-[12.5px] p-3">Bukti pembayaran sedang diverifikasi Owner.</div> : <Button block onClick={() => nav(`/penghuni/bayar/${i.id}`)}>Bayar {rupiah(amountDue(i))}</Button>}
               {i.kind === 'bulanan' && <PayPlan inv={i} />}
             </>}
           </div>}

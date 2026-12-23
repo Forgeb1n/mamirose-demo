@@ -3,8 +3,9 @@ import { persist, createJSONStorage } from 'zustand/middleware'
 import { buildSeed, type DemoData } from './data/seed'
 import type { Account, Announcement, AnnouncementKind, Booking, CheckoutRequest, Contract, Invoice, Journal, Outbox, PayMethod, QueueEntry, Registration, User, RoomStatus, RoomType, Tax, Ticket, TicketCategory, TicketStatus, Tenant, TxType } from './data/types'
 import { isOpenCheckout } from './data/types'
-import { amountDue, depositDiff, isOpenTransfer, type PayRequest, type RoomTransfer } from './data/types'
+import { amountDue, feedbackState, depositDiff, isOpenTransfer, type PayRequest, type RoomTransfer, type Warning, type Blacklist, type ManualPayment } from './data/types'
 import { applyPlan, deferDaysOf, lastPeriod } from './lib/payplan'
+import { findBlacklist, userBlocked } from './lib/blacklist'
 import { seedTxTypes } from './data/txTypes'
 import { addDays, bulanTahun, iso, period, uid } from './lib/format'
 import { SERVICE_FEE, buildInvoiceLines, jDepositReturn, jDepositTopUp, jDpPaid, jTransferDeposit, jDpRefund, jInvoiceIssued, jInvoicePaid, jTicketCost, makeJournal } from './lib/ledger'
@@ -37,6 +38,14 @@ interface Actions {
   issueMonthlyInvoices: () => number
   requestPayPlan: (x: { invoiceId: string; kind: PayRequest['kind']; newDueDate?: string; count?: 2 | 3; months: 1 | 3; reason: string }) => void
   cancelPayRequest: (id: string) => void
+  submitManualPayment: (x: { invoiceId: string; method: ManualPayment['method']; proof: string; note: string }) => void
+  decideManualPayment: (id: string, approve: boolean, note: string) => void
+  sendWarning: (x: { tenantId: string; subject: string; message: string; by: string }) => void
+  readWarning: (id: string) => void
+  addBlacklist: (x: { name: string; phone: string; nik: string; reason: string }) => void
+  removeBlacklist: (id: string) => void
+  rateTicket: (id: string, rating: number, comment: string) => void
+  reopenTicket: (id: string, comment: string) => void
   decidePayRequest: (id: string, approve: boolean, note: string) => void
   requestTransfer: (x: { tenantId: string; toRoomId: string; date: string; reason: string }) => void
   inspectTransfer: (id: string, x: { damage: number; note: string; by: string }) => void
@@ -71,7 +80,7 @@ interface Actions {
   markNotificationsRead: (userId: string) => void
 }
 
-type Extra = { users: User[]; announcements: Announcement[]; announcementRead: Record<string, string[]>; queue: QueueEntry[]; checkoutRequests: CheckoutRequest[]; outbox: Outbox[]; txTypes: TxType[]; payRequests: PayRequest[]; transfers: RoomTransfer[] }
+type Extra = { users: User[]; announcements: Announcement[]; announcementRead: Record<string, string[]>; queue: QueueEntry[]; checkoutRequests: CheckoutRequest[]; outbox: Outbox[]; txTypes: TxType[]; payRequests: PayRequest[]; transfers: RoomTransfer[]; warnings: Warning[]; blacklist: Blacklist[]; manualPayments: ManualPayment[] }
 export type State = DemoData & Extra & { session: Session; toasts: Toast[] } & Actions
 
 const nowIso = () => new Date().toISOString()
@@ -126,7 +135,7 @@ const seedUsers = (d: DemoData): User[] => {
 const fresh = (): DemoData & Extra & { session: Session; toasts: Toast[] } => {
   const d = buildSeed(new Date())
   const users = seedUsers(d)
-  return { ...d, users, announcements: seedAnnouncements(), announcementRead: {}, ...seedFlow(d, users), txTypes: seedTxTypes(), payRequests: seedPayRequests(d), transfers: [], session: { role: null, userId: null, guardBranchId: 'b1', ownerBranch: 'all' }, toasts: [] }
+  return { ...d, users, announcements: seedAnnouncements(), announcementRead: {}, ...seedFlow(d, users), txTypes: seedTxTypes(), payRequests: seedPayRequests(d), transfers: [], warnings: [], blacklist: [], manualPayments: [], session: { role: null, userId: null, guardBranchId: 'b1', ownerBranch: 'all' }, toasts: [] }
 }
 
 export const useStore = create<State>()(persist((set, get) => {
@@ -146,7 +155,7 @@ export const useStore = create<State>()(persist((set, get) => {
   const notifyInterested = (roomId: string) => {
     const s = get(), room = s.rooms.find(r => r.id === roomId)
     if (!room || room.status !== 'kosong') return
-    const watchers = s.queue.filter(x => x.typeId === room.typeId && x.status === 'menunggu')
+    const watchers = s.queue.filter(x => x.typeId === room.typeId && x.status === 'menunggu' && !userBlocked(s, x.userId) && !findBlacklist(s.blacklist, x))
     if (!watchers.length) return
     const type = s.roomTypes.find(t => t.id === room.typeId)!, br = s.branches.find(b => b.id === room.branchId)!
     const at = nowIso()
@@ -189,7 +198,8 @@ export const useStore = create<State>()(persist((set, get) => {
       const s = get()
       const type = s.roomTypes.find(t => t.id === typeId)!
       const room = s.rooms.filter(r => r.typeId === typeId && r.status === 'kosong').sort((a, b) => a.number.localeCompare(b.number))[0]
-      if (!room) return null
+      // Diam-diam: akun atau nomor di daftar hitam mendapat jawaban yang sama dengan kamar penuh
+      if (!room || userBlocked(s, s.session.userId) || findBlacklist(s.blacklist, { phone })) return null
       const now = new Date()
       const b: Booking = {
         id: uid(), code: `BK-${String(nextNo('booking')).padStart(4, '0')}`, branchId: type.branchId, typeId, roomId: room.id, userId: s.session.userId ?? undefined, name, phone, email, moveIn,
@@ -255,6 +265,7 @@ export const useStore = create<State>()(persist((set, get) => {
       const paid: Invoice = next ? { ...inv, installments, dueDate: next.dueDate } : { ...inv, installments, status: 'lunas', method, paidAt: at }
       set(s => ({
         invoices: s.invoices.map(x => x.id === id ? paid : x),
+        manualPayments: s.manualPayments.map(m => m.invoiceId === id && m.status === 'menunggu' ? { ...m, status: 'dibatalkan' as const } : m),
         payRequests: s.payRequests.map(r => r.invoiceId === id && r.status === 'diajukan' ? { ...r, status: 'dibatalkan' as const } : r),
       }))
       const label = installments ? `${inv.number} (cicilan ${idx + 1}/${installments.length})` : inv.number
@@ -360,6 +371,30 @@ export const useStore = create<State>()(persist((set, get) => {
       notifyUser(t.userId, t.phone, 'Pindah kamar disetujui', `Anda pindah ke kamar ${to.number}. Sewa baru ${rp(type.price)} berlaku mulai tagihan berikutnya.${topUp ? ` Tambahan deposit ${rp(topUp)} ada di menu Tagihan.` : ''}${refund ? ` Deposit dikembalikan ${rp(refund)}.` : ''}`, '/penghuni/pindah')
     },
 
+    sendWarning: ({ tenantId, subject, message, by }) => {
+      const t = get().tenants.find(x => x.id === tenantId)!
+      set(s => ({ warnings: [{ id: uid(), tenantId, branchId: t.branchId, subject, message, by, createdAt: nowIso() }, ...s.warnings] }))
+      notifyUser(t.userId ?? t.id, t.phone, `Teguran: ${subject}`, message, '/penghuni')
+    },
+    readWarning: id => set(s => ({ warnings: s.warnings.map(w => w.id === id && !w.readAt ? { ...w, readAt: nowIso() } : w) })),
+
+    addBlacklist: x => set(s => ({ blacklist: [{ ...x, id: uid(), createdAt: nowIso() }, ...s.blacklist] })),
+    removeBlacklist: id => set(s => ({ blacklist: s.blacklist.filter(b => b.id !== id) })),
+
+    submitManualPayment: ({ invoiceId, method, proof, note }) => {
+      const s = get(), inv = s.invoices.find(i => i.id === invoiceId)!, t = s.tenants.find(x => x.id === inv.tenantId)!
+      if (inv.status === 'lunas' || s.manualPayments.some(m => m.invoiceId === invoiceId && m.status === 'menunggu')) return
+      set(st => ({ manualPayments: [...st.manualPayments, { id: uid(), invoiceId, tenantId: t.id, branchId: inv.branchId, method, amount: amountDue(inv), proof, note, status: 'menunggu' as const, createdAt: nowIso() }] }))
+      notify('push', 'Owner', 'Bukti pembayaran masuk', `${t.name} · ${inv.number} · ${method}`)
+    },
+    decideManualPayment: (id, approve, note) => {
+      const s = get(), m = s.manualPayments.find(x => x.id === id)!, inv = s.invoices.find(i => i.id === m.invoiceId)!, t = s.tenants.find(x => x.id === m.tenantId)!
+      if (m.status !== 'menunggu') return
+      set(st => ({ manualPayments: st.manualPayments.map(x => x.id === id ? { ...x, status: approve ? 'diterima' as const : 'ditolak' as const, ownerNote: note.trim() || undefined, decidedAt: nowIso() } : x) }))
+      if (approve) get().payInvoice(inv.id, m.method)
+      notifyUser(t.userId ?? t.id, t.phone, approve ? 'Pembayaran diterima' : 'Bukti pembayaran ditolak', `${inv.number}${note.trim() ? ` · ${note.trim()}` : approve ? ' sudah diverifikasi.' : ' · silakan unggah ulang.'}`, '/penghuni/tagihan')
+    },
+
     createTicket: ({ roomId, tenantId, category, title, desc, priority, hasPhoto, by }) => {
       const room = get().rooms.find(r => r.id === roomId)!, p = period(new Date())
       const t: Ticket = {
@@ -372,13 +407,26 @@ export const useStore = create<State>()(persist((set, get) => {
     updateTicket: (id, status, note, by, cost) => {
       const t = get().tickets.find(x => x.id === id)!
       const done = status === 'selesai'
-      const next: Ticket = { ...t, status, handledBy: t.handledBy ?? by, cost: done ? (cost ?? 0) : t.cost, doneAt: done ? nowIso() : t.doneAt, updates: [...t.updates, { at: nowIso(), status, note, by }] }
+      const next: Ticket = { ...t, status, handledBy: t.handledBy ?? by, cost: done ? t.cost + (cost ?? 0) : t.cost, askFeedback: done && !!t.tenantId, doneAt: done ? nowIso() : t.doneAt, updates: [...t.updates, { at: nowIso(), status, note, by }] }
       set(s => ({ tickets: s.tickets.map(x => x.id === id ? next : x) }))
-      if (done && next.cost > 0) {
+      if (done && t.tenantId) {
+        const tn = get().tenants.find(x => x.id === t.tenantId)!
+        notifyUser(tn.userId ?? tn.id, tn.phone, 'Laporan selesai dikerjakan', `${t.title}: beri penilaian agar tiket ditutup, atau buka lagi bila belum beres.`, '/penghuni/lapor')
+      }
+      if (done && (cost ?? 0) > 0) {
         const room = get().rooms.find(r => r.id === t.roomId)!
-        post(no => jTicketCost(no, next, room.number, today()))
+        post(no => jTicketCost(no, { ...next, cost: cost! }, room.number, today()))
         if (room.status === 'perbaikan' && !get().tickets.some(x => x.roomId === room.id && x.id !== id && x.status !== 'selesai' && x.priority === 'Tinggi')) patchRoom(room.id, 'kosong')
       }
+    },
+
+    rateTicket: (id, rating, comment) => set(s => ({ tickets: s.tickets.map(t => t.id === id && feedbackState(t) === 'menunggu' ? { ...t, feedback: { rating, comment: comment.trim(), at: nowIso() } } : t) })),
+    reopenTicket: (id, comment) => {
+      const t = get().tickets.find(x => x.id === id)!
+      if (feedbackState(t) !== 'menunggu') return
+      const tn = get().tenants.find(x => x.id === t.tenantId)!
+      set(s => ({ tickets: s.tickets.map(x => x.id === id ? { ...x, status: 'dikerjakan' as const, doneAt: undefined, askFeedback: false, updates: [...x.updates, { at: nowIso(), status: 'dikerjakan' as const, note: `Dibuka lagi: ${comment.trim()}`, by: tn.name }] } : x) }))
+      notify('push', 'Penjaga & Owner', 'Tiket dibuka lagi', `${t.number} · ${comment.trim()}`)
     },
 
     checkout: (contractId, deduction, note, toRepair) => {
@@ -461,7 +509,7 @@ export const useStore = create<State>()(persist((set, get) => {
   partialize: s => { const { toasts, ...rest } = s; return rest as unknown as State },
   version: 1,
   // data lama di browser belum punya pengumuman: lengkapi dari data awal
-  merge: (saved, cur) => ({ ...cur, ...(saved as object), announcements: (saved as State).announcements ?? cur.announcements, announcementRead: (saved as State).announcementRead ?? {}, users: (saved as State).users ?? cur.users, queue: ((saved as State).queue ?? cur.queue).map(q => ({ ...q, status: (q.status as string) === 'ditawarkan' || (q.status as string) === 'dilewati' ? 'menunggu' : q.status }) as QueueEntry), checkoutRequests: (saved as State).checkoutRequests ?? cur.checkoutRequests, outbox: (saved as State).outbox ?? [], txTypes: (saved as State).txTypes ?? cur.txTypes, payRequests: (saved as State).payRequests ?? [], transfers: (saved as State).transfers ?? [] }),
+  merge: (saved, cur) => ({ ...cur, ...(saved as object), announcements: (saved as State).announcements ?? cur.announcements, announcementRead: (saved as State).announcementRead ?? {}, users: (saved as State).users ?? cur.users, queue: ((saved as State).queue ?? cur.queue).map(q => ({ ...q, status: (q.status as string) === 'ditawarkan' || (q.status as string) === 'dilewati' ? 'menunggu' : q.status }) as QueueEntry), checkoutRequests: (saved as State).checkoutRequests ?? cur.checkoutRequests, outbox: (saved as State).outbox ?? [], txTypes: (saved as State).txTypes ?? cur.txTypes, payRequests: (saved as State).payRequests ?? [], transfers: (saved as State).transfers ?? [], warnings: (saved as State).warnings ?? [], blacklist: (saved as State).blacklist ?? [], manualPayments: (saved as State).manualPayments ?? [] }),
 }))
 
 // Selector bantu

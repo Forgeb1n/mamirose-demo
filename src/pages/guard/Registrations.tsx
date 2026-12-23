@@ -4,6 +4,7 @@ import { Check, ClipboardCheck, DoorOpen, IdCard, UserCheck, X } from 'lucide-re
 import { PageHeader } from '../../layouts/PanelShell'
 import { Avatar, Badge, Button, Card, Empty, Field, Modal, Tabs, Textarea } from '../../components/ui'
 import Transfers from './Transfers'
+import { findBlacklist } from '../../lib/blacklist'
 import { isOpenCheckout, isOpenTransfer } from '../../data/types'
 import { addDays, iso, relTime, rupiah, tgl, tglJam, tglPanjang } from '../../lib/format'
 import { OwnerFilter, useGuard } from '../../lib/scope'
@@ -30,6 +31,9 @@ export default function GuardRegistrations() {
   const b = s.bookings.find(x => x.id === sel)
   const t = b && s.roomTypes.find(x => x.id === b.typeId), room = b && s.rooms.find(r => r.id === b.roomId)
 
+  // NIK baru diketahui setelah DP: pendaftaran yang cocok dengan daftar hitam hanya bisa diputuskan Owner
+  const flagged = b ? findBlacklist(s.blacklist, { phone: b.registration?.phone ?? b.phone, nik: b.registration?.nik }) ?? findBlacklist(s.blacklist, b) : undefined
+  const held = !!flagged && base !== '/owner'
   const approve = () => {
     s.approveBooking(b!.id)
     s.toast({ title: `${b!.name} disetujui`, body: 'Akun penghuni dibuat, kontrak & invoice pelunasan diterbitkan.' })
@@ -93,7 +97,8 @@ export default function GuardRegistrations() {
           </Card> })}
       </div>}
     <Modal open={!!b && !reject} onClose={() => setSel(null)} title="Verifikasi pendaftaran" wide
-      footer={<><Button variant="danger" onClick={() => setReject(true)}><X size={16} />Tolak</Button><Button onClick={approve}><Check size={16} />Setujui & terbitkan kontrak</Button></>}>
+      footer={held ? <Button variant="ghost" onClick={() => setSel(null)}>Tutup</Button> : <><Button variant="danger" onClick={() => setReject(true)}><X size={16} />Tolak</Button><Button onClick={approve}><Check size={16} />Setujui & terbitkan kontrak</Button></>}>
+      {flagged && <div className="rounded-2xl bg-rose text-rose-ink text-[13px] p-3 mb-4">{held ? 'Pendaftaran ini perlu ditinjau Owner sebelum diproses.' : <>Cocok dengan daftar hitam: <b>{flagged.name}</b>. {flagged.reason}</>}</div>}
       {b && b.registration && t && room && <div className="grid sm:grid-cols-[1fr_1.1fr] gap-5">
         <div className="flex flex-col gap-3">
           <div className="rounded-2xl bg-gradient-to-br from-[#CFE3F5] to-[#F0D9E0] p-4 aspect-[1.58] flex flex-col justify-between">

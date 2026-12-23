@@ -6,6 +6,7 @@ import { MobileShell, TopBar } from '../../layouts/MobileShell'
 import Checkout from '../../components/Checkout'
 import { Button, Card } from '../../components/ui'
 import { useTenant } from './shared'
+import ManualPay from './ManualPay'
 
 export default function TenantPay() {
   const { invoiceId } = useParams()
@@ -25,12 +26,13 @@ export default function TenantPay() {
           <p className="text-[13px] text-ink-2 m-0">Pelunasan dan deposit dibayar setelah kontrak sewa Anda disetujui dengan OTP.</p>
           <Button onClick={() => nav('/penghuni/kontrak')}>Buka kontrak</Button>
         </Card>
-        : <Checkout amount={amountDue(inv)} reference={inv.number} merchant={`${branch.name}`} items={part ? [{ desc: `Cicilan ${part} dari ${inv.installments!.length} · total ${rupiah(inv.total)}`, amount: amountDue(inv) }] : inv.lines}
+        : s.manualPayments.some(m => m.invoiceId === inv.id && m.status === 'menunggu') ? <div className="text-center py-10 text-[13.5px] text-ink-2">Bukti pembayaran Anda sedang diverifikasi Owner.</div>
+        : <><Checkout amount={amountDue(inv)} reference={inv.number} merchant={`${branch.name}`} items={part ? [{ desc: `Cicilan ${part} dari ${inv.installments!.length} · total ${rupiah(inv.total)}`, amount: amountDue(inv) }] : inv.lines}
           onPaid={m => {
             s.payInvoice(inv.id, m)
             s.toast({ title: 'Pembayaran diterima', body: inv.kind === 'pelunasan' ? `Kamar ${room.number} sudah aman untuk Anda. Tinggal check-in dengan Penjaga Kost saat tanggal masuk.` : part && part < inv.installments!.length ? `Cicilan ${part} dari ${inv.installments!.length} diterima.` : `${inv.number} lunas.` })
             nav('/penghuni', { replace: true })
-          }} />}
+          }} /><div className="mt-4"><ManualPay inv={inv} onSent={() => nav('/penghuni', { replace: true })} /></div></>}
     </div>
   </MobileShell>
 }

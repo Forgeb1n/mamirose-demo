@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ClipboardCheck, LogOut, Search } from 'lucide-react'
+import { ClipboardCheck, LogOut, MessageSquareWarning, Search } from 'lucide-react'
 import { PageHeader } from '../../layouts/PanelShell'
 import { Avatar, Badge, Button, Card, Field, Input, Modal, Table, Textarea, cn } from '../../components/ui'
 import { isOpenCheckout, outstanding } from '../../data/types'
 import { addDays, iso, rupiah, tgl } from '../../lib/format'
 import { OwnerFilter, useGuard } from '../../lib/scope'
+import WarningModal from './WarningModal'
 
 /** Langkah onboarding: dua langkah pertama terisi otomatis dari sistem, sisanya dicentang Penjaga. */
 const ONBOARD: [string, string, boolean?][] = [
@@ -26,6 +27,8 @@ export default function GuardTenants() {
   const soon = iso(addDays(new Date(), 14))
   const [onb, setOnb] = useState<string | null>(sp.get('checkin'))
   const [inDate, setInDate] = useState('')
+  const [warn, setWarn] = useState<string | null>(null)
+  const warned = (id: string) => s.warnings.filter(w => w.tenantId === id).length
   const rows = useMemo(() => s.tenants.filter(t => scope(t) && t.status !== 'keluar' && (!q || t.name.toLowerCase().includes(q.toLowerCase()))).map(t => {
     const room = s.rooms.find(r => r.id === t.roomId)!, c = s.contracts.find(x => x.tenantId === t.id && x.status !== 'selesai')!
     const req = s.checkoutRequests.find(x => x.contractId === c.id && isOpenCheckout(x))
@@ -74,24 +77,25 @@ export default function GuardTenants() {
         </div>
         <div className="flex items-center justify-between gap-3">
           {unpaid.length ? <Badge tone="rose">{unpaid.length} tagihan belum bayar</Badge> : <Badge tone="sage">Tagihan lunas</Badge>}
+          <Button size="sm" variant="soft" className="ml-auto" onClick={() => setWarn(t.id)}><MessageSquareWarning size={14} />Tegur{warned(t.id) > 0 && ` (${warned(t.id)})`}</Button>
           {t.status === 'calon' ? <Button size="sm" onClick={() => { setInDate(c.start); setOnb(c.id) }}><ClipboardCheck size={14} />Check-in</Button> : <Button size="sm" variant={req ? 'primary' : 'outline'} onClick={() => setSel(c.id)} disabled={c.depositStatus !== 'ditahan'}><LogOut size={14} />{req?.status === 'menunggu_owner' ? (isOwner ? 'Tinjau checkout' : 'Menunggu Owner') : req ? 'Proses checkout' : 'Checkout'}</Button>}
         </div>
       </Card>)}
       {rows.length === 0 && <Card className="p-6 text-center text-[13.5px] text-ink-2">Tidak ada penghuni yang cocok.</Card>}
     </div>
     <Card className="overflow-hidden hidden sm:block">
-      <Table head={['Penghuni', 'Kamar', 'Tinggal sejak / rencana keluar', ...(all ? ['Cabang'] : []), 'Deposit', 'Tagihan', '']}>
+      <Table head={['Penghuni', 'Kamar', 'Masuk / keluar', 'Deposit', 'Tagihan', '']}>
         {rows.map(({ t, room, c, req, unpaid }) => <tr key={t.id} className="hover:bg-mist/60">
           <td><div className="flex items-center gap-3"><Avatar name={t.name} size={36} /><div><div className="font-semibold">{t.name}{t.status === 'calon' && <Badge tone="butter" className="ml-2">Belum check-in</Badge>}</div><div className="text-[12px] text-ink-2">{t.phone}</div></div></div></td>
-          <td><span className="font-semibold">{room.number}</span> <span className="text-ink-2">· {s.roomTypes.find(x => x.id === room.typeId)!.name}</span></td>
+          <td><span className="font-semibold">{room.number}</span> <span className="text-ink-2">· {s.roomTypes.find(x => x.id === room.typeId)!.name}</span>{all && <span className="block text-[12px] text-ink-2">{branchShort(t.branchId)}</span>}</td>
           <td>{req ? <Badge tone="peach">Keluar {tgl(req.plannedDate)}</Badge> : <span className="text-ink-2">{tgl(t.joinedAt)}</span>}</td>
-          {all && <td>{branchShort(t.branchId)}</td>}
-          <td className="tnum">{seesDeposit(c.branchId) && rupiah(c.deposit)} <Badge tone={c.depositStatus === 'ditahan' ? 'sage' : 'butter'} className="ml-1">{c.depositStatus === 'ditahan' ? 'Ditahan' : 'Belum'}</Badge></td>
+          <td className="tnum whitespace-nowrap">{seesDeposit(c.branchId) && <span className="block">{rupiah(c.deposit)}</span>}<Badge tone={c.depositStatus === 'ditahan' ? 'sage' : 'butter'}>{c.depositStatus === 'ditahan' ? 'Ditahan' : 'Belum'}</Badge></td>
           <td>{unpaid.length ? <Badge tone="rose">{unpaid.length} belum bayar</Badge> : <Badge tone="sage">Lunas</Badge>}</td>
-          <td className="text-right">{t.status === 'calon' ? <Button size="sm" onClick={() => { setInDate(c.start); setOnb(c.id) }}><ClipboardCheck size={14} />Check-in</Button> : <Button size="sm" variant={req ? 'primary' : 'outline'} onClick={() => setSel(c.id)} disabled={c.depositStatus !== 'ditahan'}><LogOut size={14} />{req?.status === 'menunggu_owner' ? (isOwner ? 'Tinjau checkout' : 'Menunggu Owner') : req ? 'Proses checkout' : 'Checkout'}</Button>}</td>
+          <td className="text-right whitespace-nowrap"><Button size="sm" variant="soft" className="mr-1.5 !px-3" title="Tegur" aria-label={`Tegur ${t.name}`} onClick={() => setWarn(t.id)}><MessageSquareWarning size={15} />{warned(t.id) > 0 && warned(t.id)}</Button>{t.status === 'calon' ? <Button size="sm" onClick={() => { setInDate(c.start); setOnb(c.id) }}><ClipboardCheck size={14} />Check-in</Button> : <Button size="sm" variant={req ? 'primary' : 'outline'} onClick={() => setSel(c.id)} disabled={c.depositStatus !== 'ditahan'}><LogOut size={14} />{req?.status === 'menunggu_owner' ? (isOwner ? 'Tinjau checkout' : 'Menunggu Owner') : req ? 'Proses checkout' : 'Checkout'}</Button>}</td>
         </tr>)}
       </Table>
     </Card>
+    <WarningModal tenantId={warn} onClose={() => setWarn(null)} />
     <Modal open={!!cur} onClose={close} title="Offboarding: checkout & pengembalian deposit" wide
       footer={<><Button variant="ghost" onClick={close}>{locked ? 'Tutup' : 'Batal'}</Button>{!locked && <Button onClick={confirm}>{needsOwner ? 'Kirim ke Owner' : cur?.req?.status === 'menunggu_owner' ? 'Setujui & selesaikan' : 'Selesaikan checkout'}</Button>}</>}>
       {cur && type && <div className="flex flex-col gap-4">

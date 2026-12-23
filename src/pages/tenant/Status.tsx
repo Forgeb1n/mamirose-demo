@@ -7,11 +7,13 @@ import { Badge, Button, Card, cn } from '../../components/ui'
 import { rupiah, tglJam, tglPanjang } from '../../lib/format'
 import { useStore } from '../../store'
 import { STEPS, progressOf } from '../../lib/progress'
+import { useCatalogRooms } from '../../lib/blacklist'
 
 /** Beranda untuk akun yang belum check-in: menampilkan tahap pendaftaran, antrean, dan notifikasi. */
 export default function CandidateStatus() {
   const s = useStore()
   const nav = useNavigate()
+  const rooms = useCatalogRooms()
   const p = progressOf(s, s.session.userId!)!
   const { booking: b, contract, invoice, current, failed, queue } = p
   const t = b && s.roomTypes.find(x => x.id === b.typeId), br = b && s.branches.find(x => x.id === b.branchId), room = b && s.rooms.find(r => r.id === b.roomId)
@@ -75,7 +77,7 @@ export default function CandidateStatus() {
       </Card>}
 
       {queue.filter(q => q.status === 'menunggu').map(q => { const qt = s.roomTypes.find(x => x.id === q.typeId)!, qb = s.branches.find(x => x.id === q.branchId)!
-        const avail = s.rooms.filter(r => r.typeId === q.typeId && r.status === 'kosong').length
+        const avail = rooms.filter(r => r.typeId === q.typeId && r.status === 'kosong').length
         return <Card key={q.id} className={cn('p-4 flex flex-col gap-2', avail > 0 && 'bg-sage/40 border-transparent')}>
           <div className="flex items-center gap-2 font-bold text-[14.5px]"><BellRing size={16} className="text-butter-ink" />Minat kamar {qt.name}</div>
           <div className="text-[12.5px] text-ink-2">{qb.name} · {qb.area}</div>

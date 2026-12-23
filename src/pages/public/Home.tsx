@@ -7,11 +7,13 @@ import { BuildingArt, RoomArt } from '../../components/art'
 import { NotifBell } from '../../components/NotifBell'
 import { Badge, cn } from '../../components/ui'
 import { rupiah, rupiahShort } from '../../lib/format'
+import { useCatalogRooms } from '../../lib/blacklist'
 import { useDragScroll } from '../../lib/dragScroll'
 
 export default function PublicHome() {
   const s = useStore()
   const nav = useNavigate()
+  const rooms = useCatalogRooms()
   const [params, setParams] = useSearchParams()
   const typeScroll = useDragScroll()
   const branchId = params.get('cabang') ?? 'b1'
@@ -19,7 +21,7 @@ export default function PublicHome() {
   const [pickBranch, setPickBranch] = useState(false)
   const branch = s.branches.find(b => b.id === branchId)!
   const types = s.roomTypes.filter(t => t.branchId === branchId)
-  const avail = (typeId: string) => s.rooms.filter(r => r.typeId === typeId && r.status === 'kosong').length
+  const avail = (typeId: string) => rooms.filter(r => r.typeId === typeId && r.status === 'kosong').length
   const filtered = useMemo(() => types.filter(t => !q || (t.name + ' ' + t.facilities.join(' ')).toLowerCase().includes(q.toLowerCase())), [types, q])
 
   return <MobileShell nav="auto">
@@ -37,7 +39,7 @@ export default function PublicHome() {
         {s.branches.map(b => <button key={b.id} onClick={() => { setParams({ cabang: b.id }); setPickBranch(false) }} className={cn('flex items-center gap-3 p-2.5 rounded-2xl border bg-white text-left', b.id === branchId ? 'border-primary' : 'border-line')}>
           <BuildingArt tint={b.tint} floors={b.floors} className="w-16 h-11 rounded-xl" />
           <span className="flex-1"><span className="block font-semibold text-[14px]">{b.name}</span><span className="block text-[12px] text-ink-2">{b.area}, {b.city}</span></span>
-          <span className="text-[12px] font-semibold text-sage-ink">{s.rooms.filter(r => r.branchId === b.id && r.status === 'kosong').length} kosong</span>
+          <span className="text-[12px] font-semibold text-sage-ink">{rooms.filter(r => r.branchId === b.id && r.status === 'kosong').length} kosong</span>
         </button>)}
       </div>}
 

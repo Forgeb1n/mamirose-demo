@@ -1,17 +1,18 @@
 import { useState } from 'react'
 import { Camera, Check, Wrench } from 'lucide-react'
-import type { Ticket, TicketCategory } from '../../data/types'
+import { feedbackState, type Ticket, type TicketCategory } from '../../data/types'
 import { MobileShell, TopBar } from '../../layouts/MobileShell'
 import { Badge, Button, Card, Empty, Field, Input, TICKET_STATUS, Tabs, Textarea, cn } from '../../components/ui'
 import { relTime, tglJam } from '../../lib/format'
 import { useTenant } from './shared'
+import TicketFeedback from './TicketFeedback'
 
 const CATS: TicketCategory[] = ['AC', 'Listrik', 'Air/Pipa', 'Furnitur', 'Internet', 'Lainnya']
 const FLOW = ['menunggu', 'diterima', 'dikerjakan', 'selesai'] as const
 
 export default function TenantReport() {
   const { s, tenant, room, tickets } = useTenant()
-  const [tab, setTab] = useState<'baru' | 'saya'>('baru')
+  const [tab, setTab] = useState<'baru' | 'saya'>(tickets.some(t => feedbackState(t) === 'menunggu') ? 'saya' : 'baru')
   const [f, setF] = useState({ category: 'AC' as TicketCategory, title: '', desc: '', priority: 'Sedang' as Ticket['priority'] })
   const [photo, setPhoto] = useState<string | null>(null)
   const [err, setErr] = useState('')
@@ -55,6 +56,7 @@ export default function TenantReport() {
               <Badge tone={TICKET_STATUS[t.status].tone}>{TICKET_STATUS[t.status].label}</Badge>
             </button>
             <div className="flex items-center gap-1">{FLOW.map((st, i) => <div key={st} className="flex-1 flex flex-col gap-1"><span className={cn('h-1.5 rounded-full', i <= idx ? (t.status === 'terkendala' && i === 2 ? 'bg-[#F0A982]' : 'bg-primary') : 'bg-line')} /><span className="text-[10.5px] text-ink-3 font-semibold">{TICKET_STATUS[st].label}</span></div>)}</div>
+            <TicketFeedback t={t} />
             {open === t.id && <ol className="m-0 p-0 list-none flex flex-col gap-2 border-t border-line pt-3 animate-pop">
               {[...t.updates].reverse().map((u, i) => <li key={i} className="flex gap-2 text-[12.5px]"><Check size={14} className="text-primary mt-0.5 shrink-0" /><span><b>{TICKET_STATUS[u.status].label}</b> · {u.note}<br /><span className="text-ink-3">{tglJam(u.at)} · {u.by}</span></span></li>)}
             </ol>}

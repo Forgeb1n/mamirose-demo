@@ -1,0 +1,108 @@
+import { expect, test, type Page } from '@playwright/test'
+
+type Role = 'penghuni' | 'penjaga' | 'owner'
+
+/** Menjalankan kode dengan akses ke store aplikasi (hanya di server pengembangan) */
+const store = <T,>(page: Page, code: string) => page.evaluate(`(async () => { const { useStore } = await import('/src/store.ts'); const S = () => useStore.getState(); ${code} })()`) as Promise<T>
+
+async function as(page: Page, role: Role) {
+  await store(page, `S().setRole('${role}'); S().setUser(${role === 'penghuni' ? 'S().demoTenantId' : 'null'})`)
+}
+
+let errors: string[] = []
+test.beforeEach(async ({ page }) => {
+  errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
+  await page.goto('/')
+  await store(page, 'S().resetDemo()')
+})
+test.afterEach(() => expect(errors).toEqual([]))
+
+const ROUTES: Record<Role, string[]> = {
+  penghuni: ['', '/tagihan', '/lapor', '/pindah', '/checkout', '/kontrak', '/profil', '/info', '/panduan', '/notifikasi'],
+  penjaga: ['', '/kamar', '/antrean', '/pendaftaran', '/penghuni', '/tagihan', '/tiket', '/pengumuman', '/panduan'],
+  owner: ['', '/denah', '/antrean', '/pendaftaran', '/penghuni', '/tagihan', '/tiket', '/pengumuman', '/panduan', '/laporan', '/transaksi', '/jurnal', '/coa', '/pajak', '/daftar-hitam', '/kamar', '/penjaga'],
+}
+for (const role of Object.keys(ROUTES) as Role[]) test(`semua halaman ${role} terbuka tanpa error`, async ({ page }) => {
+  if (role === 'penghuni') await page.setViewportSize({ width: 390, height: 844 })
+  for (const r of ROUTES[role]) {
+    await as(page, role)
+    await page.goto(`/${role}${r}`)
+    await expect(page).toHaveURL(new RegExp(`/${role}${r}$`))
+    await expect(page.locator('body')).toContainText(/\S/)
+  }
+})
+
+test('penjaga tidak melihat nominal tagihan, owner melihat', async ({ page }) => {
+  await as(page, 'penjaga')
+  await page.goto('/penjaga/tagihan')
+  await expect(page.locator('table')).toBeVisible()
+  await expect(page.locator('main, body').first()).not.toContainText('Rp')
+  await as(page, 'owner')
+  await page.goto('/owner/tagihan')
+  await expect(page.locator('table')).toContainText('Rp')
+})
+
+test('penghuni minta cicilan, owner menyetujui', async ({ page }) => {
+  await as(page, 'penghuni')
+  await page.goto('/penghuni/tagihan')
+  await page.getByRole('button', { name: /Sewa / }).first().click()
+  await page.getByRole('button', { name: 'Minta mundur / cicil' }).click()
+  await page.getByRole('tab', { name: 'Cicil', exact: true }).click()
+  await page.getByRole('tab', { name: '3 kali' }).click()
+  await page.getByLabel('Alasan').fill('Uji otomatis')
+  await page.getByRole('button', { name: 'Kirim permintaan' }).click()
+  await expect(page.getByText('Permintaan cicilan 3×')).toBeVisible()
+  await as(page, 'owner')
+  await page.goto('/owner/tagihan')
+  const name = await store<string>(page, 'return S().tenants.find(t => t.id === S().demoTenantId).name')
+  const row = page.locator('div.py-3').filter({ hasText: name }).filter({ hasText: 'Uji otomatis' })
+  await row.getByRole('button', { name: 'Setujui' }).click()
+  await expect(row).toHaveCount(0)
+})
+
+test('bayar manual: unggah bukti, owner menerima', async ({ page }) => {
+  await as(page, 'penghuni')
+  const id = await store<string>(page, `return S().invoices.find(i => i.tenantId === S().demoTenantId && i.status === 'belum_bayar').id`)
+  await page.goto(`/penghuni/bayar/${id}`)
+  await page.getByRole('button', { name: 'Sudah transfer / bayar tunai' }).click()
+  await page.locator('input[type=file]').setInputFiles('public/icon-192.png')
+  await expect(page.getByAltText('Bukti pembayaran')).toBeVisible()
+  await page.getByRole('button', { name: 'Kirim bukti' }).click()
+  await as(page, 'owner')
+  await page.goto('/owner/tagihan')
+  await expect(page.getByText('Verifikasi pembayaran (1)')).toBeVisible()
+  await page.getByRole('button', { name: 'Terima', exact: true }).click()
+  await expect.poll(() => store(page, `return S().invoices.find(i => i.id === '${id}').status`)).toBe('lunas')
+})
+
+test('penjaga menegur, penghuni membaca', async ({ page }) => {
+  await as(page, 'penjaga')
+  await page.goto('/penjaga/penghuni')
+  await page.locator('table').getByRole('button', { name: 'Tegur' }).first().click()
+  await page.getByRole('button', { name: 'Kebisingan' }).click()
+  await page.getByRole('button', { name: 'Kirim teguran' }).click()
+  const uid = await store<string>(page, 'return S().warnings[0].tenantId')
+  await store(page, `S().setRole('penghuni'); S().setUser(S().tenants.find(t => t.id === '${uid}').userId ?? '${uid}')`)
+  await page.goto('/penghuni')
+  await page.getByRole('button', { name: 'Saya mengerti' }).click()
+  await expect.poll(() => store(page, 'return !!S().warnings[0].readAt')).toBe(true)
+})
+
+test('owner menambah daftar hitam dari data penghuni', async ({ page }) => {
+  await as(page, 'owner')
+  await page.goto('/owner/daftar-hitam')
+  await page.getByLabel('Ambil dari data penghuni').selectOption({ index: 1 })
+  await page.getByLabel('Alasan (hanya terlihat Owner)').fill('Uji otomatis')
+  await page.getByRole('button', { name: 'Tambahkan' }).click()
+  await expect(page.getByRole('button', { name: 'Keluarkan' })).toBeVisible()
+})
+
+test('panduan bisa dibuka dari beranda penghuni', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await as(page, 'penghuni')
+  await page.goto('/penghuni')
+  await page.getByRole('link', { name: 'Panduan' }).click()
+  await expect(page.getByRole('button', { name: 'Membayar tagihan' })).toBeVisible()
+})

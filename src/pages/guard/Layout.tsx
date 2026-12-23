@@ -1,4 +1,4 @@
-import { LayoutGrid, BedDouble, UserCheck, Users, Receipt, Wrench, Megaphone, BellRing } from 'lucide-react'
+import { LayoutGrid, BedDouble, UserCheck, Users, Receipt, Wrench, Megaphone, BellRing, CircleHelp } from 'lucide-react'
 import { useStore } from '../../store'
 import { PanelShell } from '../../layouts/PanelShell'
 import { Badge } from '../../components/ui'
@@ -24,5 +24,6 @@ export default function GuardLayout() {
       { to: '/penjaga/tagihan', label: 'Tagihan', icon: Receipt, more: true },
       { to: '/penjaga/tiket', label: 'Tiket', icon: Wrench, badge: open },
       { to: '/penjaga/pengumuman', label: 'Pengumuman', icon: Megaphone, more: true },
+      { to: '/penjaga/panduan', label: 'Panduan', icon: CircleHelp, more: true },
     ]} />
 }

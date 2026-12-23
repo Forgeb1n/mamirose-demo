@@ -1,7 +1,7 @@
 export type RoomStatus = 'kosong' | 'hold' | 'dipesan' | 'terisi' | 'perbaikan'
 export type TicketStatus = 'menunggu' | 'diterima' | 'dikerjakan' | 'terkendala' | 'selesai'
 export type TicketCategory = 'AC' | 'Listrik' | 'Air/Pipa' | 'Furnitur' | 'Internet' | 'Lainnya'
-export type PayMethod = 'QRIS' | 'Virtual Account BCA' | 'Virtual Account BNI' | 'Virtual Account Mandiri' | 'OVO' | 'DANA' | 'ShopeePay'
+export type PayMethod = 'QRIS' | 'Virtual Account BCA' | 'Virtual Account BNI' | 'Virtual Account Mandiri' | 'OVO' | 'DANA' | 'ShopeePay' | 'Transfer Bank' | 'Tunai'
 
 export interface Branch {
   id: string; name: string; area: string; city: string; address: string
@@ -76,7 +76,14 @@ export interface Ticket {
   category: TicketCategory; title: string; desc: string; priority: 'Rendah' | 'Sedang' | 'Tinggi'
   status: TicketStatus; cost: number; createdAt: string; doneAt?: string; handledBy?: string
   updates: TicketUpdate[]; hasPhoto: boolean
+  /** Diisi saat tiket penghuni ditandai selesai: menunggu penilaian sebelum ditutup */
+  askFeedback?: boolean
+  feedback?: { rating: number; comment: string; at: string }
 }
+export const FEEDBACK_DAYS = 3
+/** 'menunggu' = belum dinilai; 'otomatis' = tidak ada respons sampai batas waktu, dianggap tertutup */
+export const feedbackState = (t: Ticket) => t.status !== 'selesai' || !t.askFeedback ? null
+  : t.feedback ? 'dinilai' : Date.now() - Date.parse(t.doneAt!) > FEEDBACK_DAYS * 864e5 ? 'otomatis' : 'menunggu'
 export type AccountType = 'aset' | 'kewajiban' | 'ekuitas' | 'pendapatan' | 'beban'
 export interface Account { code: string; name: string; type: AccountType; header: boolean; parent?: string; active: boolean }
 export interface JournalLine { account: string; debit: number; credit: number }
@@ -123,6 +130,16 @@ export interface RoomTransfer {
 export const isOpenTransfer = (r: RoomTransfer) => r.status === 'diajukan' || r.status === 'menunggu_owner'
 /** Selisih deposit: deposit baru dikurangi deposit lama yang tersisa setelah potongan kerusakan. Positif = ditagih, negatif = dikembalikan. */
 export const depositDiff = (oldDeposit: number, newDeposit: number, damage: number) => newDeposit - (oldDeposit - Math.min(damage, oldDeposit))
+/** Teguran langsung ke satu penghuni. Tanpa tingkatan; riwayatnya disimpan. */
+export interface Warning { id: string; tenantId: string; branchId: string; subject: string; message: string; by: string; createdAt: string; readAt?: string }
+/** Daftar hitam diam-diam: customer tidak diberi tahu, baginya kamar terlihat penuh. Hanya Owner yang mengelola. */
+export interface Blacklist { id: string; name: string; phone: string; nik: string; reason: string; createdAt: string }
+/** Transfer atau tunai di luar Paper.id. Invoice baru lunas setelah diverifikasi Owner. */
+export interface ManualPayment {
+  id: string; invoiceId: string; tenantId: string; branchId: string; method: 'Transfer Bank' | 'Tunai'; amount: number
+  /** Foto bukti yang sudah diperkecil (data URL), supaya muat di penyimpanan browser */
+  proof: string; note: string; status: 'menunggu' | 'diterima' | 'ditolak' | 'dibatalkan'; createdAt: string; decidedAt?: string; ownerNote?: string
+}
 /** Log notifikasi WhatsApp / email / push PWA (simulasi di prototype). */
 /** Akun login. Calon penghuni dan penghuni memakai akun yang sama; yang membedakan hanya status check-in. */
 export interface User { id: string; name: string; phone: string; email: string; createdAt: string }

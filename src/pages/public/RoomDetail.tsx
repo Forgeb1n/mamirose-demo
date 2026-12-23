@@ -6,6 +6,7 @@ import { MobileShell } from '../../layouts/MobileShell'
 import { RoomArt } from '../../components/art'
 import { Badge, Button, cn } from '../../components/ui'
 import { rupiah } from '../../lib/format'
+import { useCatalogRooms } from '../../lib/blacklist'
 import { activeTaxes } from '../../lib/ledger'
 
 const ICON: Record<string, typeof Wifi> = { AC: Snowflake, WiFi: Wifi, 'Kamar mandi dalam': Bath, 'Kamar mandi luar': Bath, 'Water heater': Flame, 'Kasur queen': BedDouble, 'Kasur double': BedDouble, 'Kasur single': BedDouble, 'Smart TV': Tv, 'Meja kerja': Lamp, 'Meja belajar': Lamp, Meja: Lamp, Lemari: Archive, 'Kipas angin': Fan }
@@ -19,9 +20,10 @@ export default function RoomDetail() {
   const [fav, setFav] = useState(false)
   const track = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null)
+  const rooms = useCatalogRooms()
   if (!t) return null
   const b = s.branches.find(x => x.id === t.branchId)!
-  const avail = s.rooms.filter(r => r.typeId === t.id && r.status === 'kosong').length
+  const avail = rooms.filter(r => r.typeId === t.id && r.status === 'kosong').length
   const dp = Math.round(t.price * t.dpPercent / 100)
   const taxed = activeTaxes(s.taxes, new Date().toISOString()).some(x => x.kind === 'ditambahkan')
   const views = (t.name === 'VIP' ? ['bed', 'desk', 'bath'] : ['bed', 'desk']) as ('bed' | 'desk' | 'bath')[]
