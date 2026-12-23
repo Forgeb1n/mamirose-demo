@@ -15,7 +15,7 @@ export default function TenantCheckout() {
   const [reason, setReason] = useState('')
   const [agree, setAgree] = useState(false)
   const unpaid = s.invoices.filter(i => i.tenantId === tenant.id && i.status === 'belum_bayar')
-  const step = !cur ? -1 : cur.status === 'selesai' ? 3 : 1
+  const step = !cur ? -1 : cur.status === 'selesai' ? 3 : cur.status === 'menunggu_owner' ? 2 : 1
 
   const submit = () => {
     s.requestCheckout(tenant.id, date, reason.trim() || '-')

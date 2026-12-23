@@ -2,9 +2,12 @@ import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import { buildSeed, type DemoData } from './data/seed'
 import type { Account, Announcement, AnnouncementKind, Booking, CheckoutRequest, Contract, Invoice, Journal, Outbox, PayMethod, QueueEntry, Registration, User, RoomStatus, RoomType, Tax, Ticket, TicketCategory, TicketStatus, Tenant, TxType } from './data/types'
+import { isOpenCheckout } from './data/types'
+import { amountDue, depositDiff, isOpenTransfer, type PayRequest, type RoomTransfer } from './data/types'
+import { applyPlan, deferDaysOf, lastPeriod } from './lib/payplan'
 import { seedTxTypes } from './data/txTypes'
 import { addDays, bulanTahun, iso, period, uid } from './lib/format'
-import { SERVICE_FEE, buildInvoiceLines, jDepositReturn, jDpPaid, jDpRefund, jInvoiceIssued, jInvoicePaid, jTicketCost, makeJournal } from './lib/ledger'
+import { SERVICE_FEE, buildInvoiceLines, jDepositReturn, jDepositTopUp, jDpPaid, jTransferDeposit, jDpRefund, jInvoiceIssued, jInvoicePaid, jTicketCost, makeJournal } from './lib/ledger'
 
 export type Role = 'tamu' | 'penghuni' | 'penjaga' | 'owner'
 
@@ -32,6 +35,13 @@ interface Actions {
   signContract: (contractId: string) => void
   payInvoice: (id: string, method: PayMethod) => void
   issueMonthlyInvoices: () => number
+  requestPayPlan: (x: { invoiceId: string; kind: PayRequest['kind']; newDueDate?: string; count?: 2 | 3; months: 1 | 3; reason: string }) => void
+  cancelPayRequest: (id: string) => void
+  decidePayRequest: (id: string, approve: boolean, note: string) => void
+  requestTransfer: (x: { tenantId: string; toRoomId: string; date: string; reason: string }) => void
+  inspectTransfer: (id: string, x: { damage: number; note: string; by: string }) => void
+  closeTransfer: (id: string, status: 'ditolak' | 'dibatalkan', note?: string) => void
+  approveTransfer: (id: string, damage: number, note: string) => void
 
   createTicket: (x: { roomId: string; tenantId?: string; category: TicketCategory; title: string; desc: string; priority: Ticket['priority']; hasPhoto: boolean; by: string }) => string
   updateTicket: (id: string, status: TicketStatus, note: string, by: string, cost?: number) => void
@@ -39,11 +49,13 @@ interface Actions {
   checkout: (contractId: string, deduction: number, note: string, toRepair: boolean) => void
   requestCheckout: (tenantId: string, plannedDate: string, reason: string) => void
   cancelCheckoutRequest: (id: string) => void
+  submitInspection: (contractId: string, x: { damage: Record<string, number>; note: string; by: string }) => void
   toggleOnboarding: (contractId: string, key: string) => void
 
   joinQueue: (x: { typeId: string; name: string; phone: string; email: string }) => string
   cancelQueue: (id: string) => void
   setRoomStatus: (roomId: string, status: RoomStatus) => void
+  setGuardSeesDeposit: (branchId: string, on: boolean) => void
 
   updateRoomType: (id: string, patch: Partial<RoomType>) => void
   upsertTax: (t: Tax) => void
@@ -59,7 +71,7 @@ interface Actions {
   markNotificationsRead: (userId: string) => void
 }
 
-type Extra = { users: User[]; announcements: Announcement[]; announcementRead: Record<string, string[]>; queue: QueueEntry[]; checkoutRequests: CheckoutRequest[]; outbox: Outbox[]; txTypes: TxType[] }
+type Extra = { users: User[]; announcements: Announcement[]; announcementRead: Record<string, string[]>; queue: QueueEntry[]; checkoutRequests: CheckoutRequest[]; outbox: Outbox[]; txTypes: TxType[]; payRequests: PayRequest[]; transfers: RoomTransfer[] }
 export type State = DemoData & Extra & { session: Session; toasts: Toast[] } & Actions
 
 const nowIso = () => new Date().toISOString()
@@ -94,6 +106,12 @@ const seedFlow = (d: DemoData, users: User[]): Pick<Extra, 'queue' | 'checkoutRe
   return { queue, checkoutRequests, outbox: [] }
 }
 
+/** Satu permintaan cicilan contoh supaya persetujuan Owner bisa langsung dicoba. */
+const seedPayRequests = (d: DemoData): PayRequest[] => {
+  const inv = d.invoices.find(i => i.kind === 'bulanan' && i.status === 'belum_bayar' && i.tenantId !== d.demoTenantId)
+  return inv ? [{ id: uid(), invoiceId: inv.id, tenantId: inv.tenantId, branchId: inv.branchId, kind: 'cicil', count: 2, months: 1, reason: 'Gaji bulan ini terlambat cair', status: 'diajukan', createdAt: ago(8) }] : []
+}
+
 /** Akun untuk setiap penghuni awal, dan untuk calon penghuni dari booking & peminat contoh. */
 const seedUsers = (d: DemoData): User[] => {
   const users: User[] = d.tenants.map(t => ({ id: t.id, name: t.name, phone: t.phone, email: t.email, createdAt: t.joinedAt + 'T08:00:00' }))
@@ -108,7 +126,7 @@ const seedUsers = (d: DemoData): User[] => {
 const fresh = (): DemoData & Extra & { session: Session; toasts: Toast[] } => {
   const d = buildSeed(new Date())
   const users = seedUsers(d)
-  return { ...d, users, announcements: seedAnnouncements(), announcementRead: {}, ...seedFlow(d, users), txTypes: seedTxTypes(), session: { role: null, userId: null, guardBranchId: 'b1', ownerBranch: 'all' }, toasts: [] }
+  return { ...d, users, announcements: seedAnnouncements(), announcementRead: {}, ...seedFlow(d, users), txTypes: seedTxTypes(), payRequests: seedPayRequests(d), transfers: [], session: { role: null, userId: null, guardBranchId: 'b1', ownerBranch: 'all' }, toasts: [] }
 }
 
 export const useStore = create<State>()(persist((set, get) => {
@@ -230,9 +248,17 @@ export const useStore = create<State>()(persist((set, get) => {
     },
     payInvoice: (id, method) => {
       const inv = get().invoices.find(x => x.id === id)!
-      const paid: Invoice = { ...inv, status: 'lunas', method, paidAt: nowIso() }
-      set(s => ({ invoices: s.invoices.map(x => x.id === id ? paid : x) }))
-      post(no => jInvoicePaid(no, paid, method, today()))
+      const amount = amountDue(inv), at = nowIso()
+      const idx = inv.installments?.findIndex(x => !x.paidAt) ?? -1
+      const installments = inv.installments?.map((x, i) => i === idx ? { ...x, paidAt: at, method } : x)
+      const next = installments?.find(x => !x.paidAt)
+      const paid: Invoice = next ? { ...inv, installments, dueDate: next.dueDate } : { ...inv, installments, status: 'lunas', method, paidAt: at }
+      set(s => ({
+        invoices: s.invoices.map(x => x.id === id ? paid : x),
+        payRequests: s.payRequests.map(r => r.invoiceId === id && r.status === 'diajukan' ? { ...r, status: 'dibatalkan' as const } : r),
+      }))
+      const label = installments ? `${inv.number} (cicilan ${idx + 1}/${installments.length})` : inv.number
+      post(no => jInvoicePaid(no, { ...paid, number: label, total: amount }, method, today()))
       if (inv.kind === 'pelunasan') {
         const c = get().contracts.find(x => x.id === inv.contractId)!
         set(s => ({ contracts: s.contracts.map(x => x.id === c.id ? { ...x, depositStatus: 'ditahan' } : x) }))
@@ -244,18 +270,94 @@ export const useStore = create<State>()(persist((set, get) => {
       let count = 0
       for (const c of s.contracts.filter(x => x.status === 'aktif')) {
         if (period(c.start) >= p) continue
-        if (get().invoices.some(i => i.contractId === c.id && i.period === p)) continue
+        if (get().invoices.some(i => i.contractId === c.id && i.period === p && i.kind === 'bulanan')) continue
         const type = roomType(c.roomId)
         const inv: Invoice = {
           id: uid(), number: `INV/${p.slice(2, 4)}${p.slice(5, 7)}/${String(nextNo('invoice')).padStart(4, '0')}`, tenantId: c.tenantId, contractId: c.id, branchId: c.branchId,
           kind: 'bulanan', period: p, issueDate: issue, dueDate: p + '-10', lines: buildInvoiceLines('bulanan', c, type, s.taxes, issue, 0, bulanTahun(p)), total: 0, status: 'belum_bayar',
         }
         inv.total = inv.lines.reduce((a, l) => a + l.amount, 0)
-        set(st => ({ invoices: [...st.invoices, inv] }))
+        // Aturan 3 bulan yang sudah disetujui ikut diterapkan ke tagihan baru
+        const st0 = get()
+        const rule = st0.payRequests.map(r => ({ r, src: st0.invoices.find(x => x.id === r.invoiceId)! }))
+          .find(({ r, src }) => r.status === 'disetujui' && src?.contractId === c.id && p > src.period && p <= lastPeriod(src, r.months))
+        const issued = rule ? applyPlan(inv, rule.r, deferDaysOf(rule.src, rule.r)) : inv
+        set(st => ({ invoices: [...st.invoices, issued] }))
         post(no => jInvoiceIssued(no, inv, c, type, s.taxes, 0))
         count++
       }
       return count
+    },
+
+    requestPayPlan: ({ invoiceId, kind, newDueDate, count, months, reason }) => {
+      const s = get(), inv = s.invoices.find(i => i.id === invoiceId)!, t = s.tenants.find(x => x.id === inv.tenantId)!
+      if (inv.originalDueDate || s.payRequests.some(r => r.invoiceId === invoiceId && (r.status === 'diajukan' || r.status === 'disetujui'))) return
+      set(st => ({ payRequests: [...st.payRequests, { id: uid(), invoiceId, tenantId: t.id, branchId: inv.branchId, kind, newDueDate, count, months, reason, status: 'diajukan' as const, createdAt: nowIso() }] }))
+      notify('push', 'Owner', kind === 'cicil' ? 'Permintaan cicilan' : 'Permintaan mundur jatuh tempo', `${t.name} · ${inv.number}`)
+    },
+    cancelPayRequest: id => set(s => ({ payRequests: s.payRequests.map(r => r.id === id && r.status === 'diajukan' ? { ...r, status: 'dibatalkan' as const } : r) })),
+    decidePayRequest: (id, approve, note) => {
+      const s = get(), r = s.payRequests.find(x => x.id === id)!, inv = s.invoices.find(i => i.id === r.invoiceId)!, t = s.tenants.find(x => x.id === r.tenantId)!
+      if (r.status !== 'diajukan' || inv.status === 'lunas') return
+      set(st => ({ payRequests: st.payRequests.map(x => x.id === id ? { ...x, status: approve ? 'disetujui' as const : 'ditolak' as const, ownerNote: note.trim() || undefined, decidedAt: nowIso() } : x) }))
+      if (approve) {
+        // Invoice ini, plus bulan berikutnya yang sudah terlanjur terbit dan belum dibayar
+        const last = lastPeriod(inv, r.months), days = deferDaysOf(inv, r)
+        set(st => ({ invoices: st.invoices.map(x => x.contractId === inv.contractId && x.status === 'belum_bayar' && !x.originalDueDate && x.period >= inv.period && x.period <= last ? applyPlan(x, r, days) : x) }))
+      }
+      const what = r.kind === 'cicil' ? 'Cicilan' : 'Mundur jatuh tempo'
+      notifyUser(t.userId, t.phone, `${what} ${approve ? 'disetujui' : 'ditolak'}`, `${inv.number}${note.trim() ? ` · ${note.trim()}` : approve ? ' · cek jadwal baru di menu Tagihan.' : ' · jatuh tempo tetap.'}`, '/penghuni/tagihan')
+    },
+
+    requestTransfer: ({ tenantId, toRoomId, date, reason }) => {
+      const s = get(), t = s.tenants.find(x => x.id === tenantId)!, c = s.contracts.find(x => x.tenantId === tenantId && x.status === 'aktif')!
+      const from = s.rooms.find(r => r.id === c.roomId)!, to = s.rooms.find(r => r.id === toRoomId)!
+      if (to.status !== 'kosong' || to.branchId !== c.branchId || s.transfers.some(r => r.tenantId === tenantId && isOpenTransfer(r))) return
+      set(st => ({ transfers: [...st.transfers, { id: uid(), tenantId, contractId: c.id, branchId: c.branchId, fromRoomId: from.id, toRoomId, date, reason, status: 'diajukan' as const, createdAt: nowIso() }] }))
+      patchRoom(toRoomId, 'hold')
+      const g = s.staff.filter(x => x.branchId === c.branchId && x.active)[0]
+      if (g) notify('whatsapp', g.phone, 'Pengajuan pindah kamar', `${t.name}: kamar ${from.number} ke ${to.number}.`)
+      notify('push', 'Penjaga & Owner', 'Pengajuan pindah kamar', `${t.name}: kamar ${from.number} ke ${to.number}`)
+    },
+    inspectTransfer: (id, x) => {
+      set(s => ({ transfers: s.transfers.map(r => r.id === id && isOpenTransfer(r) ? { ...r, status: 'menunggu_owner' as const, inspection: { ...x, at: nowIso() } } : r) }))
+      notify('push', 'Owner', 'Pindah kamar menunggu persetujuan', `Kamar sudah dicek ${x.by}.`)
+    },
+    closeTransfer: (id, status, note) => {
+      const s = get(), r = s.transfers.find(x => x.id === id)
+      if (!r || !isOpenTransfer(r)) return
+      set(st => ({ transfers: st.transfers.map(x => x.id === id ? { ...x, status, ownerNote: note?.trim() || undefined, doneAt: nowIso() } : x) }))
+      patchRoom(r.toRoomId, 'kosong')
+      const t = s.tenants.find(x => x.id === r.tenantId)!
+      if (status === 'ditolak') notifyUser(t.userId, t.phone, 'Pindah kamar ditolak', note?.trim() || 'Silakan hubungi Penjaga Kost untuk penjelasan.', '/penghuni/pindah')
+    },
+    approveTransfer: (id, checked, note) => {
+      const s = get(), r = s.transfers.find(x => x.id === id)
+      if (!r || r.status !== 'menunggu_owner') return
+      const c = s.contracts.find(x => x.id === r.contractId)!, t = s.tenants.find(x => x.id === r.tenantId)!
+      const to = s.rooms.find(x => x.id === r.toRoomId)!, type = s.roomTypes.find(x => x.id === to.typeId)!
+      const damage = Math.min(checked, c.deposit)
+      const diff = depositDiff(c.deposit, type.deposit, damage)
+      const topUp = Math.max(diff, 0), refund = Math.max(-diff, 0)
+      set(st => ({
+        contracts: st.contracts.map(x => x.id === c.id ? { ...x, roomId: to.id, monthlyRent: type.price, deposit: type.deposit } : x),
+        tenants: st.tenants.map(x => x.id === t.id ? { ...x, roomId: to.id } : x),
+        transfers: st.transfers.map(x => x.id === id ? { ...x, status: 'selesai' as const, doneAt: nowIso(), ownerNote: note.trim() || undefined, result: { oldRent: c.monthlyRent, newRent: type.price, oldDeposit: c.deposit, newDeposit: type.deposit, damage, topUp, refund } } : x),
+      }))
+      if (damage || refund) post(no => jTransferDeposit(no, c, damage, refund, today(), t.name))
+      if (topUp) {
+        const issue = today(), p = period(new Date())
+        const inv: Invoice = {
+          id: uid(), number: `INV/${p.slice(2, 4)}${p.slice(5, 7)}/${String(nextNo('invoice')).padStart(4, '0')}`, tenantId: t.id, contractId: c.id, branchId: c.branchId,
+          kind: 'deposit', period: p, issueDate: issue, dueDate: iso(addDays(issue, 7)), lines: [{ desc: `Tambahan deposit pindah ke kamar ${to.number}`, amount: topUp }], total: topUp, status: 'belum_bayar',
+        }
+        set(st => ({ invoices: [...st.invoices, inv] }))
+        post(no => jDepositTopUp(no, inv))
+      }
+      patchRoom(to.id, 'terisi')
+      patchRoom(r.fromRoomId, damage ? 'perbaikan' : 'kosong')
+      const rp = (n: number) => `${n.toLocaleString('id-ID')} rupiah`
+      notifyUser(t.userId, t.phone, 'Pindah kamar disetujui', `Anda pindah ke kamar ${to.number}. Sewa baru ${rp(type.price)} berlaku mulai tagihan berikutnya.${topUp ? ` Tambahan deposit ${rp(topUp)} ada di menu Tagihan.` : ''}${refund ? ` Deposit dikembalikan ${rp(refund)}.` : ''}`, '/penghuni/pindah')
     },
 
     createTicket: ({ roomId, tenantId, category, title, desc, priority, hasPhoto, by }) => {
@@ -285,8 +387,9 @@ export const useStore = create<State>()(persist((set, get) => {
         contracts: st.contracts.map(x => x.id === contractId ? { ...x, status: 'selesai', depositStatus: 'dikembalikan', depositDeduction: deduction, depositNote: note, endedAt: nowIso() } : x),
         tenants: st.tenants.map(x => x.id === t.id ? { ...x, status: 'keluar' } : x),
       }))
+      get().transfers.filter(r => r.contractId === contractId && isOpenTransfer(r)).forEach(r => get().closeTransfer(r.id, 'dibatalkan'))
       const returned = c.deposit - deduction
-      set(st => ({ checkoutRequests: st.checkoutRequests.map(x => x.contractId === contractId && x.status === 'diajukan' ? { ...x, status: 'selesai' as const, doneAt: nowIso(), deposit: { held: c.deposit, deduction, returned, note } } : x) }))
+      set(st => ({ checkoutRequests: st.checkoutRequests.map(x => x.contractId === contractId && isOpenCheckout(x) ? { ...x, status: 'selesai' as const, doneAt: nowIso(), deposit: { held: c.deposit, deduction, returned, note } } : x) }))
       notifyUser(t.userId ?? t.id, t.phone, 'Checkout selesai', `Terima kasih sudah tinggal di Mami Rose. Deposit dikembalikan ${returned.toLocaleString('id-ID')} rupiah.`, '/penghuni')
       patchRoom(c.roomId, toRepair ? 'perbaikan' : 'kosong')
       if (c.depositStatus === 'ditahan') post(no => jDepositReturn(no, c, deduction, today(), t.name))
@@ -299,6 +402,17 @@ export const useStore = create<State>()(persist((set, get) => {
       notify('push', 'Penjaga & Owner', 'Pengajuan checkout', `${t.name} · kamar ${room.number}`)
     },
     cancelCheckoutRequest: id => set(s => ({ checkoutRequests: s.checkoutRequests.map(x => x.id === id && x.status === 'diajukan' ? { ...x, status: 'dibatalkan' as const } : x) })),
+    submitInspection: (contractId, x) => {
+      const s = get(), c = s.contracts.find(y => y.id === contractId)!, t = s.tenants.find(y => y.id === c.tenantId)!, room = s.rooms.find(r => r.id === c.roomId)!
+      const inspection = { ...x, at: nowIso() }
+      const open = s.checkoutRequests.find(r => r.contractId === contractId && isOpenCheckout(r))
+      set(st => ({
+        checkoutRequests: open
+          ? st.checkoutRequests.map(r => r.id === open.id ? { ...r, status: 'menunggu_owner' as const, inspection } : r)
+          : [...st.checkoutRequests, { id: uid(), tenantId: t.id, contractId, branchId: c.branchId, plannedDate: today(), reason: 'Diproses langsung oleh Penjaga', status: 'menunggu_owner' as const, createdAt: nowIso(), inspection }],
+      }))
+      notify('push', 'Owner', 'Checkout menunggu persetujuan', `${t.name} · kamar ${room.number} sudah diperiksa ${x.by}.`)
+    },
     toggleOnboarding: (contractId, key) => set(s => ({ contracts: s.contracts.map(c => c.id === contractId ? { ...c, onboarding: { ...(c.onboarding ?? {}), [key]: !(c.onboarding ?? {})[key] } } : c) })),
 
     joinQueue: ({ typeId, name, phone, email }) => {
@@ -313,6 +427,7 @@ export const useStore = create<State>()(persist((set, get) => {
     },
     cancelQueue: id => set(s => ({ queue: s.queue.map(q => q.id === id && q.status === 'menunggu' ? { ...q, status: 'dibatalkan' as const } : q) })),
     setRoomStatus: (roomId, status) => patchRoom(roomId, status),
+    setGuardSeesDeposit: (branchId, on) => set(s => ({ branches: s.branches.map(b => b.id === branchId ? { ...b, guardSeesDeposit: on } : b) })),
 
     updateRoomType: (id, patch) => set(s => ({ roomTypes: s.roomTypes.map(t => t.id === id ? { ...t, ...patch } : t) })),
     upsertTax: t => set(s => ({ taxes: s.taxes.some(x => x.id === t.id) ? s.taxes.map(x => x.id === t.id ? t : x) : [...s.taxes, t] })),
@@ -346,7 +461,7 @@ export const useStore = create<State>()(persist((set, get) => {
   partialize: s => { const { toasts, ...rest } = s; return rest as unknown as State },
   version: 1,
   // data lama di browser belum punya pengumuman: lengkapi dari data awal
-  merge: (saved, cur) => ({ ...cur, ...(saved as object), announcements: (saved as State).announcements ?? cur.announcements, announcementRead: (saved as State).announcementRead ?? {}, users: (saved as State).users ?? cur.users, queue: ((saved as State).queue ?? cur.queue).map(q => ({ ...q, status: (q.status as string) === 'ditawarkan' || (q.status as string) === 'dilewati' ? 'menunggu' : q.status }) as QueueEntry), checkoutRequests: (saved as State).checkoutRequests ?? cur.checkoutRequests, outbox: (saved as State).outbox ?? [], txTypes: (saved as State).txTypes ?? cur.txTypes }),
+  merge: (saved, cur) => ({ ...cur, ...(saved as object), announcements: (saved as State).announcements ?? cur.announcements, announcementRead: (saved as State).announcementRead ?? {}, users: (saved as State).users ?? cur.users, queue: ((saved as State).queue ?? cur.queue).map(q => ({ ...q, status: (q.status as string) === 'ditawarkan' || (q.status as string) === 'dilewati' ? 'menunggu' : q.status }) as QueueEntry), checkoutRequests: (saved as State).checkoutRequests ?? cur.checkoutRequests, outbox: (saved as State).outbox ?? [], txTypes: (saved as State).txTypes ?? cur.txTypes, payRequests: (saved as State).payRequests ?? [], transfers: (saved as State).transfers ?? [] }),
 }))
 
 // Selector bantu

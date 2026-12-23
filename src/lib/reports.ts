@@ -104,7 +104,7 @@ export function lastPeriods(n: number, now = new Date()) {
 
 export function revenueByType(invoices: Invoice[], roomTypes: RoomType[], rooms: Room[], branch: string, p: string) {
   const res: Record<string, number> = { VIP: 0, Deluxe: 0, Standard: 0 }
-  for (const i of invoices.filter(x => inBranch(branch)(x) && x.period === p)) {
+  for (const i of invoices.filter(x => inBranch(branch)(x) && x.period === p && x.kind !== 'deposit')) {
     const t = i.lines[0].desc.includes('VIP') ? 'VIP' : i.lines[0].desc.includes('Deluxe') ? 'Deluxe' : 'Standard'
     res[t] += i.lines[0].amount
   }

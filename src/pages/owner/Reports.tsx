@@ -1,3 +1,4 @@
+import { outstanding } from '../../data/types'
 import { useMemo, useState } from 'react'
 import { CheckCircle2, Download, Printer } from 'lucide-react'
 import { useStore } from '../../store'
@@ -40,7 +41,7 @@ export default function OwnerReports() {
   const today = iso(new Date())
   const aging = useMemo(() => {
     const buckets = [{ k: 'Belum jatuh tempo', n: 0, v: 0 }, { k: '1–30 hari', n: 0, v: 0 }, { k: '31–60 hari', n: 0, v: 0 }, { k: '> 60 hari', n: 0, v: 0 }]
-    const rows = s.invoices.filter(i => inBranch(branch)(i) && i.status === 'belum_bayar').map(i => { const days = Math.floor((Date.parse(today) - Date.parse(i.dueDate)) / 864e5); const b = days <= 0 ? 0 : days <= 30 ? 1 : days <= 60 ? 2 : 3; buckets[b].n++; buckets[b].v += i.total; return { i, days } }).sort((a, b) => b.days - a.days)
+    const rows = s.invoices.filter(i => inBranch(branch)(i) && i.status === 'belum_bayar').map(i => { const days = Math.floor((Date.parse(today) - Date.parse(i.dueDate)) / 864e5); const b = days <= 0 ? 0 : days <= 30 ? 1 : days <= 60 ? 2 : 3; buckets[b].n++; buckets[b].v += outstanding(i); return { i, days } }).sort((a, b) => b.days - a.days)
     return { buckets, rows }
   }, [s.invoices, branch, today])
   const totalAll = bs.totalLiab + bs.totalEquity
@@ -107,7 +108,7 @@ export default function OwnerReports() {
     {tab === 'aging' && <div className="flex flex-col gap-5">
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">{aging.buckets.map((b, i) => <Card key={b.k} className={cn('p-5', i === 3 && b.n && 'border-rose')}><div className="text-[13px] text-ink-2">{b.k}</div><div className="text-[24px] font-extrabold tnum">{rupiah(b.v)}</div><div className="text-[12.5px] text-ink-2">{b.n} invoice</div></Card>)}</div>
       <Card className="overflow-hidden"><Table head={['Invoice', 'Penghuni', 'Cabang', 'Jatuh tempo', 'Umur', 'Jumlah']}>
-        {aging.rows.map(({ i, days }) => <tr key={i.id}><td className="font-semibold">{i.number}</td><td>{tenantName(i.tenantId)}</td><td>{s.branches.find(b => b.id === i.branchId)?.name}</td><td>{tgl(i.dueDate)}</td><td>{days > 0 ? <Badge tone={days > 30 ? 'rose' : 'peach'}>{days} hari</Badge> : <Badge tone="gray">Belum jatuh tempo</Badge>}</td><td className="tnum font-semibold">{rupiah(i.total)}</td></tr>)}
+        {aging.rows.map(({ i, days }) => <tr key={i.id}><td className="font-semibold">{i.number}</td><td>{tenantName(i.tenantId)}</td><td>{s.branches.find(b => b.id === i.branchId)?.name}</td><td>{tgl(i.dueDate)}</td><td>{days > 0 ? <Badge tone={days > 30 ? 'rose' : 'peach'}>{days} hari</Badge> : <Badge tone="gray">Belum jatuh tempo</Badge>}</td><td className="tnum font-semibold">{rupiah(outstanding(i))}</td></tr>)}
       </Table></Card>
     </div>}
     <p className="text-[12px] text-ink-3 mt-4 flex items-center gap-1.5"><Printer size={13} />Semua angka berasal dari jurnal otomatis; periode berjalan {bulanTahun(period(new Date()))} belum ditutup.</p>

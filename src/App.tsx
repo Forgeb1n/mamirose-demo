@@ -20,6 +20,7 @@ import TenantPay from './pages/tenant/Pay'
 import TenantContract from './pages/tenant/Contract'
 import TenantReport from './pages/tenant/Report'
 import TenantCheckout from './pages/tenant/Checkout'
+import TenantTransfer from './pages/tenant/Transfer'
 import TenantProfile from './pages/tenant/Profile'
 import TenantAnnouncements from './pages/tenant/Announcements'
 import GuardQueue from './pages/guard/Queue'
@@ -80,6 +81,7 @@ export default function App() {
       <Route path="/penghuni/lapor" element={<AccountGate need="resident"><TenantReport /></AccountGate>} />
       <Route path="/penghuni/profil" element={<AccountGate need="resident"><TenantProfile /></AccountGate>} />
       <Route path="/penghuni/info" element={<AccountGate need="resident"><TenantAnnouncements /></AccountGate>} />
+      <Route path="/penghuni/pindah" element={<AccountGate need="resident"><TenantTransfer /></AccountGate>} />
       <Route path="/penghuni/checkout" element={<AccountGate need="resident"><TenantCheckout /></AccountGate>} />
 
       <Route path="/penjaga" element={<GuardLayout />}>

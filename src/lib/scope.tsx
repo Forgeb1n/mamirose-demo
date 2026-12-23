@@ -21,7 +21,9 @@ export function useGuard() {
   const duty = onDuty(s.staff.filter(g => g.branchId === branchId))
   const me = isOwner ? { ...duty, name: 'Hendra Wijaya (Owner)' } : duty
   const branchShort = (id: string) => s.branches.find(b => b.id === id)?.name.replace('Kost ', '') ?? ''
-  return { s, branchId, branch, me, scope, isOwner, all, branchShort }
+  // Nominal tagihan hanya untuk Owner; deposit mengikuti setelan per kost.
+  const seesDeposit = (id: string) => isOwner || s.branches.find(b => b.id === id)?.guardSeesDeposit !== false
+  return { s, branchId, branch, me, scope, isOwner, all, branchShort, seesDeposit }
 }
 
 export function BranchFilter() {

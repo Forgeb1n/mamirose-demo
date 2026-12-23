@@ -1,4 +1,5 @@
 import { LayoutDashboard, FileBarChart, BookOpenText, ListTree, Percent, BedDouble, ShieldCheck, LayoutGrid, UserCheck, Users, Receipt, Wrench, Megaphone, BellRing, ArrowLeftRight } from 'lucide-react'
+import { isOpenCheckout, isOpenTransfer } from '../../data/types'
 import { useStore } from '../../store'
 import { PanelShell } from '../../layouts/PanelShell'
 import { BranchFilter } from '../../lib/scope'
@@ -11,7 +12,9 @@ export default function OwnerLayout() {
   const inScope = (x: { branchId: string }) => ob === 'all' || x.branchId === ob
   const pending = s.bookings.filter(b => inScope(b) && b.status === 'dp_lunas' && b.registration).length
   const waiting = s.queue.filter(q => inScope(q) && q.status === 'menunggu').length
-  const outReq = s.checkoutRequests.filter(r => inScope(r) && r.status === 'diajukan').length
+  const outReq = s.checkoutRequests.filter(r => inScope(r) && isOpenCheckout(r)).length
+  const payReq = s.payRequests.filter(r => inScope(r) && r.status === 'diajukan').length
+  const moves = s.transfers.filter(r => inScope(r) && isOpenTransfer(r)).length
   const waitCheckIn = s.tenants.filter(t => inScope(t) && t.status === 'calon').length
   const open = s.tickets.filter(t => inScope(t) && t.status !== 'selesai').length
   return <PanelShell subtitle="Owner · akses penuh" user={{ name: 'Hendra Wijaya', role: 'Owner' }} topRight={<BranchFilter />}
@@ -19,9 +22,9 @@ export default function OwnerLayout() {
       { to: '/owner', label: 'Dashboard', icon: LayoutDashboard, end: true },
       { section: 'Operasional', to: '/owner/denah', label: 'Denah Kamar', short: 'Denah', icon: LayoutGrid, more: true },
       { to: '/owner/antrean', label: 'Peminat Kamar', short: 'Peminat', icon: BellRing, badge: waiting, more: true },
-      { to: '/owner/pendaftaran', label: 'Pendaftaran', icon: UserCheck, badge: pending + outReq + waitCheckIn, more: true },
+      { to: '/owner/pendaftaran', label: 'Pendaftaran', icon: UserCheck, badge: pending + outReq + waitCheckIn + moves, more: true },
       { to: '/owner/penghuni', label: 'Penghuni', icon: Users, more: true },
-      { to: '/owner/tagihan', label: 'Tagihan', icon: Receipt, more: true },
+      { to: '/owner/tagihan', label: 'Tagihan', icon: Receipt, badge: payReq, more: true },
       { to: '/owner/tiket', label: 'Tiket', short: 'Tiket', icon: Wrench, badge: open },
       { to: '/owner/pengumuman', label: 'Pengumuman', icon: Megaphone, more: true },
       { section: 'Keuangan', to: '/owner/laporan', label: 'Laporan Keuangan', short: 'Laporan', icon: FileBarChart },

@@ -6,6 +6,8 @@ export type PayMethod = 'QRIS' | 'Virtual Account BCA' | 'Virtual Account BNI' |
 export interface Branch {
   id: string; name: string; area: string; city: string; address: string
   floors: number; tint: 'lav' | 'sage' | 'peach'; rating: number; highlights: string[]
+  /** Diatur Owner per kost. Kosong = boleh, sesuai perilaku awal. */
+  guardSeesDeposit?: boolean
 }
 export interface RoomType {
   id: string; branchId: string; name: 'VIP' | 'Deluxe' | 'Standard'
@@ -47,10 +49,27 @@ export interface Contract {
 export interface InvoiceLine { desc: string; amount: number }
 export interface Invoice {
   id: string; number: string; tenantId: string; contractId: string; branchId: string
-  kind: 'pelunasan' | 'bulanan'; period: string; issueDate: string; dueDate: string
+  kind: 'pelunasan' | 'bulanan' | 'deposit'; period: string; issueDate: string; dueDate: string
   lines: InvoiceLine[]; total: number; status: 'belum_bayar' | 'lunas'
   paidAt?: string; method?: PayMethod; fee?: number
+  /** Cicilan yang disetujui Owner. Selama berjalan, dueDate = jatuh tempo cicilan berikutnya. */
+  installments?: Installment[]
+  /** Jatuh tempo awal, diisi bila diundur atau dicicil */
+  originalDueDate?: string
 }
+export interface Installment { amount: number; dueDate: string; paidAt?: string; method?: PayMethod }
+/** Permintaan penghuni untuk mengundur jatuh tempo atau mencicil satu invoice. Jadwal tagihan berikutnya tidak berubah. */
+export interface PayRequest {
+  id: string; invoiceId: string; tenantId: string; branchId: string
+  kind: 'mundur' | 'cicil'; newDueDate?: string; count?: 2 | 3; reason: string
+  /** 1 = hanya invoice ini; 3 = juga tagihan 2 bulan berikutnya, diterapkan saat tagihannya terbit */
+  months: 1 | 3
+  status: 'diajukan' | 'disetujui' | 'ditolak' | 'dibatalkan'; createdAt: string; decidedAt?: string; ownerNote?: string
+}
+/** Sisa yang belum dibayar */
+export const outstanding = (i: Invoice) => i.status === 'lunas' ? 0 : i.total - (i.installments ?? []).reduce((a, x) => a + (x.paidAt ? x.amount : 0), 0)
+/** Yang harus dibayar sekarang: cicilan berikutnya, atau seluruh tagihan */
+export const amountDue = (i: Invoice) => i.installments?.find(x => !x.paidAt)?.amount ?? outstanding(i)
 export interface TicketUpdate { at: string; status: TicketStatus; note: string; by: string }
 export interface Ticket {
   id: string; number: string; branchId: string; roomId: string; tenantId?: string
@@ -87,8 +106,23 @@ export interface QueueEntry {
 /** Pengajuan checkout dari penghuni (sewa tanpa durasi: penghuni sendiri yang menentukan kapan keluar). */
 export interface CheckoutRequest {
   id: string; tenantId: string; contractId: string; branchId: string; plannedDate: string; reason: string
-  status: 'diajukan' | 'selesai' | 'dibatalkan'; createdAt: string; doneAt?: string; deposit?: { held: number; deduction: number; returned: number; note: string }
+  status: 'diajukan' | 'menunggu_owner' | 'selesai' | 'dibatalkan'; createdAt: string;
+  /** Hasil pemeriksaan Penjaga yang menunggu persetujuan Owner (kost yang depositnya disembunyikan) */
+  inspection?: { damage: Record<string, number>; note: string; by: string; at: string }
+  doneAt?: string; deposit?: { held: number; deduction: number; returned: number; note: string }
 }
+export const isOpenCheckout = (r: CheckoutRequest) => r.status === 'diajukan' || r.status === 'menunggu_owner'
+/** Pindah kamar dalam satu kost: diajukan penghuni, kamar dicek Penjaga, disetujui Owner. Tanpa prorata. */
+export interface RoomTransfer {
+  id: string; tenantId: string; contractId: string; branchId: string; fromRoomId: string; toRoomId: string
+  date: string; reason: string; status: 'diajukan' | 'menunggu_owner' | 'selesai' | 'ditolak' | 'dibatalkan'; createdAt: string; doneAt?: string
+  inspection?: { damage: number; note: string; by: string; at: string }
+  ownerNote?: string
+  result?: { oldRent: number; newRent: number; oldDeposit: number; newDeposit: number; damage: number; topUp: number; refund: number }
+}
+export const isOpenTransfer = (r: RoomTransfer) => r.status === 'diajukan' || r.status === 'menunggu_owner'
+/** Selisih deposit: deposit baru dikurangi deposit lama yang tersisa setelah potongan kerusakan. Positif = ditagih, negatif = dikembalikan. */
+export const depositDiff = (oldDeposit: number, newDeposit: number, damage: number) => newDeposit - (oldDeposit - Math.min(damage, oldDeposit))
 /** Log notifikasi WhatsApp / email / push PWA (simulasi di prototype). */
 /** Akun login. Calon penghuni dan penghuni memakai akun yang sama; yang membedakan hanya status check-in. */
 export interface User { id: string; name: string; phone: string; email: string; createdAt: string }

@@ -1,5 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { Bell, ChevronRight, FileSignature, DoorOpen, MessageCircle, Megaphone, Phone, Receipt, ShieldCheck, Wrench } from 'lucide-react'
+import { amountDue, isOpenCheckout } from '../../data/types'
+import { ArrowLeftRight, Bell, ChevronRight, FileSignature, DoorOpen, MessageCircle, Megaphone, Phone, Receipt, ShieldCheck, Wrench } from 'lucide-react'
 import { MobileShell } from '../../layouts/MobileShell'
 import { RoomArt } from '../../components/art'
 import { Avatar, Badge, Button, Card, TICKET_STATUS } from '../../components/ui'
@@ -13,7 +14,7 @@ export default function TenantHome() {
   const next = unpaid[0]
   const overdue = next && next.dueDate < new Date().toISOString().slice(0, 10)
   const guard = onDuty(guards)
-  const checkoutReq = s.checkoutRequests.find(r => r.tenantId === tenant.id && r.status === 'diajukan')
+  const checkoutReq = s.checkoutRequests.find(r => r.tenantId === tenant.id && isOpenCheckout(r))
   const first = tenant.name.split(' ')[0]
 
   return <MobileShell nav="auto">
@@ -51,14 +52,14 @@ export default function TenantHome() {
       </Link>}
 
       {next ? <Card className="p-5 flex flex-col gap-3">
-        <div className="flex items-center justify-between"><span className="text-[13px] font-semibold text-ink-2">{next.kind === 'pelunasan' ? 'Pelunasan & deposit' : 'Tagihan berikutnya'}</span><Badge tone={overdue ? 'rose' : 'butter'} dot>{overdue ? 'Lewat jatuh tempo' : 'Belum dibayar'}</Badge></div>
-        <div className="text-[28px] font-extrabold tracking-tight tnum">{rupiah(next.total)}</div>
-        <div className="text-[12.5px] text-ink-2">{next.number} · jatuh tempo {tglPanjang(next.dueDate)}</div>
+        <div className="flex items-center justify-between"><span className="text-[13px] font-semibold text-ink-2">{next.kind === 'pelunasan' ? 'Pelunasan & deposit' : next.kind === 'deposit' ? 'Tambahan deposit' : 'Tagihan berikutnya'}</span><Badge tone={overdue ? 'rose' : 'butter'} dot>{overdue ? 'Lewat jatuh tempo' : 'Belum dibayar'}</Badge></div>
+        <div className="text-[28px] font-extrabold tracking-tight tnum">{rupiah(amountDue(next))}</div>
+        <div className="text-[12.5px] text-ink-2">{next.number}{next.installments && ` · cicilan ${next.installments.filter(x => x.paidAt).length + 1}/${next.installments.length}`} · jatuh tempo {tglPanjang(next.dueDate)}</div>
         <Button block onClick={() => nav(`/penghuni/bayar/${next.id}`)}>Bayar sekarang</Button>
       </Card> : <Card className="p-5 flex items-center gap-3"><span className="size-11 rounded-2xl bg-sage text-sage-ink grid place-items-center"><Receipt size={20} /></span><div><div className="font-bold text-[14px]">Semua tagihan lunas</div><div className="text-[12.5px] text-ink-2">Terima kasih sudah membayar tepat waktu.</div></div></Card>}
 
-      <div className="grid grid-cols-4 gap-3">
-        {[{ to: '/penghuni/tagihan', label: 'Tagihan', icon: Receipt, tone: 'bg-primary-soft text-primary' }, { to: '/penghuni/lapor', label: 'Lapor', icon: Wrench, tone: 'bg-peach text-peach-ink' }, { to: '/penghuni/kontrak', label: 'Kontrak', icon: FileSignature, tone: 'bg-sky text-sky-ink' }, { to: '/penghuni/checkout', label: 'Checkout', icon: DoorOpen, tone: 'bg-sage text-sage-ink' }].map(a =>
+      <div className="grid grid-cols-5 gap-2">
+        {[{ to: '/penghuni/tagihan', label: 'Tagihan', icon: Receipt, tone: 'bg-primary-soft text-primary' }, { to: '/penghuni/lapor', label: 'Lapor', icon: Wrench, tone: 'bg-peach text-peach-ink' }, { to: '/penghuni/kontrak', label: 'Kontrak', icon: FileSignature, tone: 'bg-sky text-sky-ink' }, { to: '/penghuni/pindah', label: 'Pindah', icon: ArrowLeftRight, tone: 'bg-butter text-butter-ink' }, { to: '/penghuni/checkout', label: 'Checkout', icon: DoorOpen, tone: 'bg-sage text-sage-ink' }].map(a =>
           <Link key={a.label} to={a.to} className="flex flex-col items-center gap-2"><span className={`size-14 rounded-[20px] grid place-items-center ${a.tone}`}><a.icon size={22} /></span><span className="text-[12px] font-semibold">{a.label}</span></Link>)}
       </div>
 

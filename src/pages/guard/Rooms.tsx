@@ -8,7 +8,7 @@ import { OwnerFilter, useGuard } from '../../lib/scope'
 
 export default function GuardRooms() {
   const g = useGuard()
-  const { s, me, all } = g
+  const { s, me, all, seesDeposit } = g
   const [pick, setPick] = useState(s.branches[0].id)
   const branchId = all ? pick : g.branchId
   const branch = s.branches.find(b => b.id === branchId)!
@@ -48,7 +48,7 @@ export default function GuardRooms() {
       {room && type && <div className="flex flex-col gap-4">
         <div className="flex flex-wrap gap-2"><Badge tone={ROOM_STATUS[room.status].tone} dot>{ROOM_STATUS[room.status].label}</Badge><Badge tone="gray">Tipe {type.name} · {rupiah(type.price)}/bln</Badge><Badge tone="gray">Lantai {room.floor}</Badge></div>
         {tenant && contract ? <Card className="p-4 flex items-center gap-3">
-          <Avatar name={tenant.name} size={44} /><div className="flex-1 min-w-0"><div className="font-bold">{tenant.name}</div><div className="text-[12.5px] text-ink-2">{tenant.phone} · {tenant.job}</div><div className="text-[12.5px] text-ink-2">Menyewa sejak {tgl(contract.start)} · deposit {rupiah(contract.deposit)}</div></div>
+          <Avatar name={tenant.name} size={44} /><div className="flex-1 min-w-0"><div className="font-bold">{tenant.name}</div><div className="text-[12.5px] text-ink-2">{tenant.phone} · {tenant.job}</div><div className="text-[12.5px] text-ink-2">Menyewa sejak {tgl(contract.start)}{seesDeposit(contract.branchId) && ` · deposit ${rupiah(contract.deposit)}`}</div></div>
         </Card> : booking ? <Card className="p-4 text-[13.5px]"><b>{booking.name}</b> · {booking.status === 'menunggu_bayar' ? 'menunggu pembayaran DP' : 'DP lunas, menunggu verifikasi'} · masuk {tglPanjang(booking.moveIn)}</Card>
           : <p className="text-[13.5px] text-ink-2 m-0">Belum ada penghuni.</p>}
         <div><div className="font-bold text-[14px] mb-2">Fasilitas</div><div className="flex flex-wrap gap-1.5">{type.facilities.map(f => <Badge key={f} tone="gray">{f}</Badge>)}</div></div>

@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { isOpenCheckout, outstanding } from '../../data/types'
 import { Link } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { BedDouble, BellRing, ChevronRight, Clock, Receipt, TrendingUp, Wrench } from 'lucide-react'
@@ -64,10 +65,10 @@ export default function OwnerDashboard() {
   })
   const branchRows = s.branches.map(b => {
     const rs = s.rooms.filter(r => r.branchId === b.id)
-    return { b, occ: rs.filter(r => r.status === 'terisi').length, total: rs.length, rev: revenueSeries(s.journals, s.accounts, b.id, [cur])[0].value, open: s.tickets.filter(t => t.branchId === b.id && t.status !== 'selesai').length, ar: s.invoices.filter(i => i.branchId === b.id && i.status === 'belum_bayar').reduce((a, i) => a + i.total, 0) }
+    return { b, occ: rs.filter(r => r.status === 'terisi').length, total: rs.length, rev: revenueSeries(s.journals, s.accounts, b.id, [cur])[0].value, open: s.tickets.filter(t => t.branchId === b.id && t.status !== 'selesai').length, ar: s.invoices.filter(i => i.branchId === b.id && i.status === 'belum_bayar').reduce((a, i) => a + outstanding(i), 0) }
   })
   // Hal yang perlu ditindaklanjuti Penjaga di semua cabang (atau cabang terpilih)
-  const outReqs = s.checkoutRequests.filter(r => f(r) && r.status === 'diajukan').sort((a, b) => a.plannedDate.localeCompare(b.plannedDate))
+  const outReqs = s.checkoutRequests.filter(r => f(r) && isOpenCheckout(r)).sort((a, b) => a.plannedDate.localeCompare(b.plannedDate))
   const waitingCheckIn = s.tenants.filter(t => f(t) && t.status === 'calon')
   const queueWait = s.queue.filter(q => f(q) && q.status === 'menunggu')
   const soon = iso(addDays(new Date(), 7))
@@ -90,7 +91,7 @@ export default function OwnerDashboard() {
         {outReqs.length === 0 ? <p className="text-[13.5px] text-ink-2 m-0">Tidak ada pengajuan checkout.</p> : outReqs.slice(0, 5).map(r => { const t = s.tenants.find(x => x.id === r.tenantId)!
           return <Link key={r.id} to={`/owner/penghuni?proses=${r.contractId}`} className="flex items-center gap-3 py-2.5 border-t border-line first:border-0">
             <Avatar name={t.name} size={36} tone="peach" /><div className="flex-1 min-w-0"><div className="font-semibold text-[13.5px] truncate">{t.name}</div><div className="text-[12px] text-ink-2 truncate">{bShort(r.branchId)}Kamar {roomNo(t.roomId)} · keluar {tgl(r.plannedDate)}</div></div>
-            {r.plannedDate <= soon ? <Badge tone="peach">Segera</Badge> : <ChevronRight size={16} className="text-ink-3 shrink-0" />}</Link> })}
+            {r.status === 'menunggu_owner' ? <Badge tone="butter">Perlu persetujuan</Badge> : r.plannedDate <= soon ? <Badge tone="peach">Segera</Badge> : <ChevronRight size={16} className="text-ink-3 shrink-0" />}</Link> })}
       </Card>
       <Card className="p-5">
         <SectionTitle title="Menunggu check-in" action={<Link to="/owner/penghuni" className="text-[13px] font-semibold text-primary">Lihat semua</Link>} className="mb-3" />
@@ -192,7 +193,7 @@ export default function OwnerDashboard() {
         <SectionTitle title={`Biaya per kategori · ${blnPendek(cur)}`} className="mb-3" />
         <Donut data={costCat.map(c => ({ ...c, value: Math.round(c.value / 1000) }))} center={rupiahShort(costCat.reduce((a, c) => a + c.value, 0)).replace('Rp ', '')} sub="total (Rp)" />
         <p className="text-[12px] text-ink-3 mt-3 mb-0">Angka legenda dalam ribu rupiah. Diambil dari jurnal beban perbaikan per kategori.</p>
-        <div className="mt-5 rounded-2xl bg-mist p-4 flex items-center gap-3"><Receipt size={18} className="text-primary" /><div className="text-[13px]"><b>Piutang berjalan {rupiah(piutang.reduce((a, i) => a + i.total, 0))}</b><br /><span className="text-ink-2">{piutang.length} invoice · {piutang.filter(i => i.dueDate < today).length} lewat jatuh tempo</span></div></div>
+        <div className="mt-5 rounded-2xl bg-mist p-4 flex items-center gap-3"><Receipt size={18} className="text-primary" /><div className="text-[13px]"><b>Piutang berjalan {rupiah(piutang.reduce((a, i) => a + outstanding(i), 0))}</b><br /><span className="text-ink-2">{piutang.length} invoice · {piutang.filter(i => i.dueDate < today).length} lewat jatuh tempo</span></div></div>
       </Card>
     </div>
   </>

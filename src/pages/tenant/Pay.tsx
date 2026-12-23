@@ -1,3 +1,5 @@
+import { amountDue } from '../../data/types'
+import { rupiah } from '../../lib/format'
 import { useNavigate, useParams } from 'react-router-dom'
 import { FileSignature } from 'lucide-react'
 import { MobileShell, TopBar } from '../../layouts/MobileShell'
@@ -12,6 +14,7 @@ export default function TenantPay() {
   const inv = s.invoices.find(i => i.id === invoiceId)
   if (!inv) return null
   const needSign = inv.kind === 'pelunasan' && contract?.status === 'menunggu_persetujuan'
+  const part = inv.installments ? inv.installments.filter(x => x.paidAt).length + 1 : 0
   return <MobileShell>
     <TopBar title="Pembayaran" back={tenant.status === 'aktif' ? '/penghuni/tagihan' : '/penghuni'} />
     <div className="px-5 pb-8">
@@ -22,10 +25,10 @@ export default function TenantPay() {
           <p className="text-[13px] text-ink-2 m-0">Pelunasan dan deposit dibayar setelah kontrak sewa Anda disetujui dengan OTP.</p>
           <Button onClick={() => nav('/penghuni/kontrak')}>Buka kontrak</Button>
         </Card>
-        : <Checkout amount={inv.total} reference={inv.number} merchant={`${branch.name}`} items={inv.lines}
+        : <Checkout amount={amountDue(inv)} reference={inv.number} merchant={`${branch.name}`} items={part ? [{ desc: `Cicilan ${part} dari ${inv.installments!.length} · total ${rupiah(inv.total)}`, amount: amountDue(inv) }] : inv.lines}
           onPaid={m => {
             s.payInvoice(inv.id, m)
-            s.toast({ title: 'Pembayaran diterima', body: inv.kind === 'pelunasan' ? `Kamar ${room.number} sudah aman untuk Anda. Tinggal check-in dengan Penjaga Kost saat tanggal masuk.` : `${inv.number} lunas.` })
+            s.toast({ title: 'Pembayaran diterima', body: inv.kind === 'pelunasan' ? `Kamar ${room.number} sudah aman untuk Anda. Tinggal check-in dengan Penjaga Kost saat tanggal masuk.` : part && part < inv.installments!.length ? `Cicilan ${part} dari ${inv.installments!.length} diterima.` : `${inv.number} lunas.` })
             nav('/penghuni', { replace: true })
           }} />}
     </div>

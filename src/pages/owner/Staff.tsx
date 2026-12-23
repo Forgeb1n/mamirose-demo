@@ -17,6 +17,11 @@ export default function OwnerStaff() {
           <a href={`tel:${g.phone.replace(/\D/g, '')}`} aria-label={`Telepon ${g.name}`} className="size-8 rounded-full bg-white border border-line grid place-items-center"><Phone size={14} /></a>
           <a href={waLink(g.phone)} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${g.name}`} className="size-8 rounded-full bg-white border border-line grid place-items-center"><MessageCircle size={14} /></a></div></div>
       </div>)}
+      <label className="flex items-start gap-3 rounded-2xl border border-line p-3 cursor-pointer">
+        <input type="checkbox" className="size-5 mt-0.5 accent-[#8E3350]" checked={b.guardSeesDeposit !== false}
+          onChange={e => { s.setGuardSeesDeposit(b.id, e.target.checked); s.toast({ title: e.target.checked ? 'Penjaga bisa melihat deposit' : 'Deposit disembunyikan dari Penjaga', body: b.name }) }} />
+        <span className="text-[13.5px] font-semibold">Penjaga boleh melihat nominal deposit<span className="block text-[12px] text-ink-2 font-medium">Nominal tagihan selalu disembunyikan dari Penjaga.</span></span>
+      </label>
     </Card>)}</div>
   </>
 }

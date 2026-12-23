@@ -1,3 +1,5 @@
+import { amountDue, outstanding } from '../../data/types'
+import PayPlan from './PayPlan'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronDown, Receipt } from 'lucide-react'
@@ -23,14 +25,18 @@ export default function TenantBills() {
         return <Card key={i.id} className="overflow-hidden">
           <button onClick={() => setOpen(open === i.id ? null : i.id)} className="w-full p-4 flex items-center gap-3 text-left">
             <span className={cn('size-11 shrink-0 rounded-2xl grid place-items-center', i.status === 'lunas' ? 'bg-sage text-sage-ink' : late ? 'bg-rose text-rose-ink' : 'bg-butter text-butter-ink')}><Receipt size={18} /></span>
-            <span className="flex-1 min-w-0"><span className="block font-semibold text-[14px]">{i.kind === 'pelunasan' ? 'Pelunasan & deposit' : `Sewa ${bulanTahun(i.period)}`}</span><span className="block text-[12px] text-ink-2">{i.number}</span><Badge tone={i.status === 'lunas' ? 'sage' : late ? 'rose' : 'butter'} className="mt-1.5">{i.status === 'lunas' ? 'Lunas' : late ? 'Terlambat' : `Jatuh tempo ${tgl(i.dueDate)}`}</Badge></span>
-            <span className="shrink-0 font-bold text-[14px] tnum whitespace-nowrap">{rupiah(i.total)}</span>
+            <span className="flex-1 min-w-0"><span className="block font-semibold text-[14px]">{i.kind === 'pelunasan' ? 'Pelunasan & deposit' : i.kind === 'deposit' ? 'Tambahan deposit' : `Sewa ${bulanTahun(i.period)}`}</span><span className="block text-[12px] text-ink-2">{i.number}</span><Badge tone={i.status === 'lunas' ? 'sage' : late ? 'rose' : 'butter'} className="mt-1.5">{i.status === 'lunas' ? 'Lunas' : late ? 'Terlambat' : `Jatuh tempo ${tgl(i.dueDate)}`}</Badge></span>
+            <span className="shrink-0 font-bold text-[14px] tnum whitespace-nowrap">{rupiah(i.status === 'lunas' ? i.total : outstanding(i))}</span>
             <ChevronDown size={16} className={cn('text-ink-3 transition', open === i.id && 'rotate-180')} />
           </button>
           {open === i.id && <div className="px-4 pb-4 flex flex-col gap-2 border-t border-line pt-3 animate-pop">
             {i.lines.map((l, k) => <div key={k} className="flex justify-between gap-3 text-[13px]"><span className="text-ink-2">{l.desc}</span><span className="tnum font-medium whitespace-nowrap">{rupiah(l.amount)}</span></div>)}
             <div className="flex justify-between text-[14px] font-bold border-t border-dashed border-line pt-2"><span>Total</span><span className="tnum">{rupiah(i.total)}</span></div>
-            {i.status === 'lunas' ? <div className="text-[12px] text-ink-2">Dibayar {tglJam(i.paidAt!)} via {i.method}</div> : <Button block onClick={() => nav(`/penghuni/bayar/${i.id}`)}>Bayar {rupiah(i.total)}</Button>}
+            {i.installments && i.installments.map((x, k) => <div key={k} className="flex justify-between gap-3 text-[12.5px] rounded-xl bg-mist px-3 py-2"><span>Cicilan {k + 1} · {x.paidAt ? `dibayar ${tgl(x.paidAt)}` : `jatuh tempo ${tgl(x.dueDate)}`}</span><span className="tnum font-semibold">{rupiah(x.amount)}{x.paidAt && ' ✓'}</span></div>)}
+            {i.status === 'lunas' ? <div className="text-[12px] text-ink-2">Dibayar {tglJam(i.paidAt!)} via {i.method}</div> : <>
+              <Button block onClick={() => nav(`/penghuni/bayar/${i.id}`)}>Bayar {rupiah(amountDue(i))}</Button>
+              {i.kind === 'bulanan' && <PayPlan inv={i} />}
+            </>}
           </div>}
         </Card>
       })}

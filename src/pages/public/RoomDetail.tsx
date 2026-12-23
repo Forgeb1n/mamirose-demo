@@ -6,6 +6,7 @@ import { MobileShell } from '../../layouts/MobileShell'
 import { RoomArt } from '../../components/art'
 import { Badge, Button, cn } from '../../components/ui'
 import { rupiah } from '../../lib/format'
+import { activeTaxes } from '../../lib/ledger'
 
 const ICON: Record<string, typeof Wifi> = { AC: Snowflake, WiFi: Wifi, 'Kamar mandi dalam': Bath, 'Kamar mandi luar': Bath, 'Water heater': Flame, 'Kasur queen': BedDouble, 'Kasur double': BedDouble, 'Kasur single': BedDouble, 'Smart TV': Tv, 'Meja kerja': Lamp, 'Meja belajar': Lamp, Meja: Lamp, Lemari: Archive, 'Kipas angin': Fan }
 
@@ -22,6 +23,7 @@ export default function RoomDetail() {
   const b = s.branches.find(x => x.id === t.branchId)!
   const avail = s.rooms.filter(r => r.typeId === t.id && r.status === 'kosong').length
   const dp = Math.round(t.price * t.dpPercent / 100)
+  const taxed = activeTaxes(s.taxes, new Date().toISOString()).some(x => x.kind === 'ditambahkan')
   const views = (t.name === 'VIP' ? ['bed', 'desk', 'bath'] : ['bed', 'desk']) as ('bed' | 'desk' | 'bath')[]
   // Galeri: swipe di HP (scroll-snap), drag dengan mouse di laptop, plus panah & titik yang bisa diklik.
   const go = (i: number) => { const el = track.current; if (!el) return; const n = Math.max(0, Math.min(views.length - 1, i)); el.scrollTo({ left: n * el.clientWidth, behavior: 'smooth' }); setSlide(n) }
@@ -30,7 +32,7 @@ export default function RoomDetail() {
   const onUp = (e: React.PointerEvent<HTMLDivElement>) => { const d = drag.current; if (!d) return; drag.current = null; const el = e.currentTarget; const dx = e.clientX - d.x; const base = Math.round(d.left / el.clientWidth); go(Math.abs(dx) > el.clientWidth * 0.15 ? base - Math.sign(dx) : base); setTimeout(() => { el.style.scrollSnapType = '' }, 400) }
 
   return <MobileShell bg="bg-white" footer={<div className="flex items-center gap-3">
-    <div className="flex-1 min-w-0"><div className="text-[12px] text-ink-2">Harga per bulan</div><div className="text-[18px] font-extrabold tnum whitespace-nowrap">{rupiah(t.price)}</div></div>
+    <div className="flex-1 min-w-0"><div className="text-[12px] text-ink-2">{taxed ? 'Per bulan, belum termasuk pajak' : 'Harga per bulan'}</div><div className="text-[18px] font-extrabold tnum whitespace-nowrap">{rupiah(t.price)}</div></div>
     <Button size="lg" variant={avail ? 'primary' : 'dark'} onClick={() => nav(avail ? `/cari/booking/${t.id}` : `/cari/antri/${t.id}`)} className="px-5 shrink-0">{avail ? 'Booking dengan DP' : 'Daftarkan minat'}</Button>
   </div>}>
     <div className="relative">

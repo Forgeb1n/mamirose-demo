@@ -1,3 +1,5 @@
+import { outstanding } from '../../data/types'
+import PayRequests from '../owner/PayRequests'
 import { useMemo, useState } from 'react'
 import { BellRing, FilePlus2 } from 'lucide-react'
 import { PageHeader } from '../../layouts/PanelShell'
@@ -6,7 +8,7 @@ import { bulanTahun, period, rupiah, tgl } from '../../lib/format'
 import { OwnerFilter, useGuard } from '../../lib/scope'
 
 export default function GuardBills() {
-  const { s, branch, scope, all, branchShort } = useGuard()
+  const { s, branch, scope, all, branchShort, isOwner } = useGuard()
   const periods = [...new Set(s.invoices.filter(scope).map(i => i.period))].sort().reverse()
   const [p, setP] = useState(period(new Date()))
   const [tab, setTab] = useState<'semua' | 'belum' | 'lunas'>('semua')
@@ -15,6 +17,7 @@ export default function GuardBills() {
   const mine = s.invoices.filter(i => scope(i) && i.period === p)
   const paid = mine.filter(i => i.status === 'lunas'), unpaid = mine.filter(i => i.status === 'belum_bayar')
   const sum = (x: typeof mine) => x.reduce((a, i) => a + i.total, 0)
+  const sisa = unpaid.reduce((a, i) => a + outstanding(i), 0)
   const name = (id: string) => s.tenants.find(t => t.id === id)?.name ?? ''
   const room = (id: string) => { const c = s.contracts.find(x => x.id === id); return s.rooms.find(r => r.id === c?.roomId)?.number }
 
@@ -26,18 +29,19 @@ export default function GuardBills() {
       <Button className="flex-1 sm:flex-none" onClick={() => s.toast({ title: `Pengingat dikirim ke ${unpaid.length} penghuni`, body: 'Lewat notifikasi aplikasi & email (simulasi).' })} disabled={!unpaid.length}><BellRing size={16} />Ingatkan</Button>
     </>} />
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
-      <Stat label={`Total tagihan ${bulanTahun(p)}`} value={rupiah(sum(mine))} sub={`${mine.length} invoice`} />
-      <Stat highlight="lav" label="Sudah dibayar" value={rupiah(sum(paid))} sub={`${paid.length} invoice · ${mine.length ? Math.round(paid.length / mine.length * 100) : 0}%`} />
-      <Stat label="Belum dibayar" value={rupiah(sum(unpaid))} sub={`${unpaid.filter(i => i.dueDate < today).length} lewat jatuh tempo`} tone="down" />
+      <Stat label={`Total tagihan ${bulanTahun(p)}`} value={isOwner ? rupiah(sum(mine)) : `${mine.length} invoice`} sub={isOwner ? `${mine.length} invoice` : undefined} />
+      <Stat highlight="lav" label="Sudah dibayar" value={isOwner ? rupiah(sum(mine) - sisa) : `${paid.length} invoice`} sub={`${isOwner ? `${paid.length} invoice · ` : ''}${mine.length ? Math.round(paid.length / mine.length * 100) : 0}%`} />
+      <Stat label="Belum dibayar" value={isOwner ? rupiah(sisa) : `${unpaid.length} invoice`} sub={`${unpaid.filter(i => i.dueDate < today).length} lewat jatuh tempo`} tone="down" />
     </div>
+    {isOwner && <PayRequests />}
     <Card className="overflow-hidden">
       <div className="p-4 border-b border-line"><Tabs value={tab} onChange={setTab} items={[{ value: 'semua', label: 'Semua' }, { value: 'belum', label: `Belum dibayar (${unpaid.length})` }, { value: 'lunas', label: 'Lunas' }]} /></div>
-      <Table head={['Invoice', 'Penghuni', 'Kamar', ...(all ? ['Cabang'] : []), 'Jatuh tempo', 'Jumlah', 'Status', 'Dibayar via']}>
+      <Table head={['Invoice', 'Penghuni', 'Kamar', ...(all ? ['Cabang'] : []), 'Jatuh tempo', ...(isOwner ? ['Jumlah'] : []), 'Status', 'Dibayar via']}>
         {list.map(i => <tr key={i.id}>
-          <td className="font-semibold">{i.number}{i.kind === 'pelunasan' && <Badge tone="lav" className="ml-2">Pelunasan</Badge>}</td>
-          <td>{name(i.tenantId)}</td><td>{room(i.contractId)}</td>{all && <td>{branchShort(i.branchId)}</td>}<td>{tgl(i.dueDate)}</td>
-          <td className="tnum font-semibold">{rupiah(i.total)}</td>
-          <td>{i.status === 'lunas' ? <Badge tone="sage">Lunas</Badge> : i.dueDate < today ? <Badge tone="rose">Terlambat</Badge> : <Badge tone="butter">Belum bayar</Badge>}</td>
+          <td className="font-semibold">{i.number}{i.kind === 'pelunasan' && <Badge tone="lav" className="ml-2">Pelunasan</Badge>}{i.kind === 'deposit' && <Badge tone="lav" className="ml-2">Deposit</Badge>}</td>
+          <td>{name(i.tenantId)}</td><td>{room(i.contractId)}</td>{all && <td>{branchShort(i.branchId)}</td>}<td>{tgl(i.dueDate)}{i.originalDueDate && <span className="block text-[11.5px] text-ink-3">awal {tgl(i.originalDueDate)}</span>}</td>
+          {isOwner && <td className="tnum font-semibold">{rupiah(i.total)}</td>}
+          <td>{i.status === 'lunas' ? <Badge tone="sage">Lunas</Badge> : i.dueDate < today ? <Badge tone="rose">Terlambat</Badge> : <Badge tone="butter">Belum bayar</Badge>}{i.installments && i.status !== 'lunas' && <Badge tone="lav" className="ml-1.5">Cicilan {i.installments.filter(x => x.paidAt).length}/{i.installments.length}</Badge>}</td>
           <td className="text-ink-2">{i.method ? `${i.method} · ${tgl(i.paidAt!)}` : '–'}</td>
         </tr>)}
       </Table>

@@ -76,7 +76,7 @@ export function buildSeed(now = new Date()): DemoData {
   ]
   const taxes: Tax[] = [
     { id: 'tx1', code: 'PPH4-2', name: 'PPh Final Sewa Bangunan', rate: 10, kind: 'ditanggung', appliesTo: ['sewa'], account: ACC.utangPph, expenseAccount: ACC.bebanPph, effectiveFrom: '2024-01-01', active: true },
-    { id: 'tx2', code: 'PPN', name: 'PPN', rate: 11, kind: 'ditambahkan', appliesTo: ['sewa', 'layanan'], account: ACC.utangPpn, effectiveFrom: '2025-01-01', active: false },
+    { id: 'tx2', code: 'PJK', name: 'Pajak', rate: 11, kind: 'ditambahkan', appliesTo: ['sewa', 'layanan'], account: ACC.utangPpn, effectiveFrom: period(now) + '-01', active: true },
   ]
 
   const seq = { journal: 0, invoice: 0, ticket: 0, booking: 0, contract: 0 }

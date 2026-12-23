@@ -90,3 +90,14 @@ export function jDepositReturn(no: number, c: Contract, deduction: number, date:
 }
 
 export { D as debit, K as credit }
+
+/** Pindah kamar: kerusakan kamar lama dipotong dari deposit, kelebihan deposit dikembalikan */
+export function jTransferDeposit(no: number, c: Contract, damage: number, refund: number, date: string, name: string): Journal {
+  return makeJournal(no, date, c.branchId, `Penyesuaian deposit pindah kamar ${name} (${c.number})`, { kind: 'deposit', ref: c.id }, [
+    D(ACC.utangDeposit, damage + refund), K(ACC.potonganDeposit, damage), K(ACC.kasBank, refund),
+  ])
+}
+
+export function jDepositTopUp(no: number, inv: Invoice): Journal {
+  return makeJournal(no, inv.issueDate, inv.branchId, `Invoice ${inv.number} terbit (tambahan deposit)`, { kind: 'invoice', ref: inv.id }, [D(ACC.piutang, inv.total), K(ACC.utangDeposit, inv.total)])
+}

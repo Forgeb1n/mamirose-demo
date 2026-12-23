@@ -28,7 +28,7 @@ export default function GuardOverview() {
       <Stat highlight="lav" label="Okupansi" value={`${Math.round(occ / rooms.length * 100)}%`} sub={`${occ} dari ${rooms.length} kamar terisi`} icon={<BedDouble size={16} />} />
       <Stat label="Pendaftaran menunggu" value={pend.length} sub={pend.length ? 'Perlu diverifikasi' : 'Semua sudah diproses'} tone={pend.length ? 'warn' : 'up'} icon={<UserCheck size={16} />} />
       <Stat label="Tiket aktif" value={tickets.length} sub={`${tickets.filter(t => t.priority === 'Tinggi').length} prioritas tinggi`} tone="warn" icon={<Wrench size={16} />} />
-      <Stat highlight="dark" label={`Tagihan belum dibayar`} value={unpaid.length} sub={`${rupiah(unpaid.reduce((a, i) => a + i.total, 0))} · ${late.length} terlambat`} icon={<Receipt size={16} />} />
+      <Stat highlight="dark" label={`Tagihan belum dibayar`} value={unpaid.length} sub={`${late.length} terlambat`} icon={<Receipt size={16} />} />
     </div>
     <div className="grid lg:grid-cols-[1.3fr_1fr] gap-5">
       <div className="flex flex-col gap-5">
@@ -69,7 +69,7 @@ export default function GuardOverview() {
         <Card className="p-5">
           <SectionTitle title="Tagihan terlambat" action={<Link to="/penjaga/tagihan" className="text-[13px] font-semibold text-primary">Tagihan</Link>} className="mb-3" />
           {late.length === 0 ? <p className="text-[13.5px] text-ink-2 m-0">Tidak ada tagihan terlambat.</p> : late.slice(0, 5).map(i => <div key={i.id} className="flex items-center gap-3 py-2.5 border-t border-line first:border-0">
-            <AlertTriangle size={16} className="text-rose-ink shrink-0" /><div className="flex-1 min-w-0"><div className="text-[13.5px] font-semibold truncate">{name(i.tenantId)}</div><div className="text-[12px] text-ink-2">{i.number} · jatuh tempo {tglPanjang(i.dueDate)}</div></div><span className="text-[13px] font-bold tnum">{rupiah(i.total)}</span></div>)}
+            <AlertTriangle size={16} className="text-rose-ink shrink-0" /><div className="flex-1 min-w-0"><div className="text-[13.5px] font-semibold truncate">{name(i.tenantId)}</div><div className="text-[12px] text-ink-2">{i.number} · jatuh tempo {tglPanjang(i.dueDate)}</div></div><Badge tone="rose">Terlambat</Badge></div>)}
         </Card>
         <Card className="p-5">
           <SectionTitle title="Jadwal shift hari ini" className="mb-3" />
